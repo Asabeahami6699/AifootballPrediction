@@ -49,6 +49,7 @@ _state = {
     "next_auto_run": None,
     "warming": False,
     "ready": False,
+    "stage": "starting",
     "last_error": None,
 }
 
@@ -120,23 +121,18 @@ def _ensure_loaded(force=False, force_intel=False):
     with _refresh_lock:
         if not force and _state["ready"] and _state["hist"] is not None:
             return
+        _state["stage"] = "1/5 Loading 27-league historical match data & xG..."
         hist = edge.load_history(6)
+        _state["stage"] = "2/5 Fitting 27-league Dixon-Coles & xG-Elo models..."
         live = edge.fit_live_models(hist, use_cache=True)
+        _state["stage"] = "3/5 Computing team power ratings & bookmaker odds..."
         upcoming = edge.compute_upcoming_data(hist, live_state=live, use_cache=True)
         ratings = edge.compute_team_ratings(hist, live_state=live, use_cache=True)
+        _state["stage"] = "4/5 Fetching live ESPN schedules, odds & daily predictions..."
         predictions = edge.compute_daily_predictions(
             hist, live_state=live, days_ahead=7, use_cache=True, force_intel=force_intel
         )
         team_logos = match_intel.get_team_logos(hist)
-        try:
-            tracker.record_predictions(predictions)
-            tracker.settle_predictions(hist)
-            bk_now = _compute_bankroll_summary(_load_bankroll_raw())["current_bankroll"]
-            specials.record_daily_specials(predictions, bankroll=bk_now)
-            specials.settle_special_slips(hist)
-            alerts.maybe_send_scheduled_alert(predictions, bankroll=bk_now)
-        except Exception as e:
-            print(f"[tracker] startup sync warning: {e}", flush=True)
         now = dt.datetime.now()
         with _lock:
             _state["hist"] = hist
@@ -149,6 +145,21 @@ def _ensure_loaded(force=False, force_intel=False):
             _state["loaded_at"] = now.strftime("%Y-%m-%d %H:%M")
             _state["next_auto_run"] = (now + dt.timedelta(minutes=_state["auto_refresh_min"])).strftime("%H:%M")
             _state["ready"] = True
+            _state["stage"] = "ready"
+
+        # Run Supabase ledger locking, settlement & daily alerts right after serving is live!
+        def _post_boot_sync():
+            try:
+                tracker.record_predictions(predictions)
+                tracker.settle_predictions(hist)
+                bk_now = _compute_bankroll_summary(_load_bankroll_raw())["current_bankroll"]
+                specials.record_daily_specials(predictions, bankroll=bk_now)
+                specials.settle_special_slips(hist)
+                alerts.maybe_send_scheduled_alert(predictions, bankroll=bk_now)
+            except Exception as e:
+                print(f"[tracker] post-boot sync warning: {e}", flush=True)
+
+        threading.Thread(target=_post_boot_sync, daemon=True, name="post-boot-sync").start()
 
 
 def _refresh_predictions_only(force_intel=True):
@@ -330,6 +341,7 @@ class WhatsAppConfigReq(BaseModel):
 def api_health():
     return {
         "status": "ready" if _state["ready"] else ("warming" if _state["warming"] else "starting"),
+        "stage": _state.get("stage", "starting"),
         "loaded_at": _state["loaded_at"],
         "next_auto_run": _state["next_auto_run"],
         "leagues": len(edge.LEAGUES),
@@ -358,7 +370,7 @@ def api_overview():
     if not _state["ready"] and _state["warming"]:
         return JSONResponse(
             status_code=503,
-            content={"warming": True, "detail": "Warming up 27-league xG models & live schedules..."},
+            content={"warming": True, "stage": _state.get("stage", "warming"), "detail": f"Warming up: {_state.get('stage', '27-league models')}"},
         )
     _ensure_loaded()
     _state["ready"] = True

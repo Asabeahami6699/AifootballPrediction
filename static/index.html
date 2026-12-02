@@ -2135,8 +2135,10 @@
       try {
         const res = await fetch("/api/overview");
         if (res.status === 503) {
-          $("meta-status").textContent = "Warming up 27-league models...";
-          $("pred-auto-status").textContent = "Server is warming up 27-league xG models & live odds — auto-retrying in 3s...";
+          const j = await res.json().catch(() => ({}));
+          const stg = j.stage || "Warming up 27-league models...";
+          $("meta-status").textContent = stg;
+          $("pred-auto-status").textContent = `${stg} — auto-retrying in 3s...`;
           setTimeout(loadOverview, 3000);
           return;
         }

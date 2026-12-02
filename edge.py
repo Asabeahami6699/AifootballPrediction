@@ -736,6 +736,23 @@ class MultinomialCalibrator:
         E = np.exp(Z)
         return E / E.sum(axis=1, keepdims=True)
 
+    def to_dict(self):
+        return {
+            "features": list(self.features),
+            "l2": float(self.l2),
+            "mu": [float(x) for x in self.mu],
+            "sd": [float(x) for x in self.sd],
+            "W": [[float(v) for v in row] for row in self.W],
+        }
+
+    @classmethod
+    def from_dict(cls, d):
+        obj = cls(features=d["features"], l2=d["l2"])
+        obj.mu = np.array(d["mu"], dtype=float)
+        obj.sd = np.array(d["sd"], dtype=float)
+        obj.W = np.array(d["W"], dtype=float)
+        return obj
+
 
 class BinaryCalibrator:
     """Weighted L2-regularized binary logistic calibrator for Over/Under 2.5 and Asian Handicap."""
@@ -780,6 +797,23 @@ class BinaryCalibrator:
         z = np.clip(Xb @ self.beta, -30.0, 30.0)
         p1 = 1.0 / (1.0 + np.exp(-z))
         return np.column_stack([p1, 1.0 - p1])
+
+    def to_dict(self):
+        return {
+            "features": list(self.features),
+            "l2": float(self.l2),
+            "mu": [float(x) for x in self.mu],
+            "sd": [float(x) for x in self.sd],
+            "beta": [float(x) for x in self.beta],
+        }
+
+    @classmethod
+    def from_dict(cls, d):
+        obj = cls(features=d["features"], l2=d["l2"])
+        obj.mu = np.array(d["mu"], dtype=float)
+        obj.sd = np.array(d["sd"], dtype=float)
+        obj.beta = np.array(d["beta"], dtype=float)
+        return obj
 
 
 def build_stage1_dataset(hist, burn_in_seasons=2, step_days=14, use_cache=True, verbose=True):
@@ -901,12 +935,55 @@ def _downsample_curve(cum, dates_str, max_pts=120):
     return [{"bet": int(i + 1), "date": str(dates_str[i]), "pnl": round(float(cum[i]), 2)} for i in idx_pts]
 
 
+def _load_seed_calibrators():
+    """Load tiny pre-fitted Stage-2 calibrator weights for instant cloud cold-start."""
+    import json
+    candidates = [
+        CACHE / "stage2_calibrators.json",
+        Path(__file__).resolve().parent / "seed_cache" / "stage2_calibrators.json",
+    ]
+    for p in candidates:
+        if p.exists():
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+                if d.get("model_version") == MODEL_VERSION and "1x2" in d and "ou25" in d and "ah" in d:
+                    return (
+                        MultinomialCalibrator.from_dict(d["1x2"]),
+                        BinaryCalibrator.from_dict(d["ou25"]),
+                        BinaryCalibrator.from_dict(d["ah"]),
+                    )
+            except Exception:
+                pass
+    return None
+
+
+def _save_seed_calibrators(cal_1x2, cal_ou, cal_ah, target_path=None):
+    import json
+    payload = {
+        "model_version": MODEL_VERSION,
+        "1x2": cal_1x2.to_dict(),
+        "ou25": cal_ou.to_dict(),
+        "ah": cal_ah.to_dict(),
+    }
+    p = target_path or (CACHE / "stage2_calibrators.json")
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def fit_live_models(hist, use_cache=True):
     """Fit Stage-2 calibrators (1X2, O/U 2.5, AH) and current Stage-1 + xG-Elo models up to today."""
-    s1_df = build_stage1_dataset(hist, burn_in_seasons=2, step_days=14, use_cache=use_cache, verbose=False)
-    cal_1x2 = MultinomialCalibrator().fit(s1_df)
-    cal_ou = BinaryCalibrator(OU_FEATURES, l2=OU_CALIBRATOR_L2).fit(s1_df, y_col="y_ou")
-    cal_ah = BinaryCalibrator(AH_FEATURES, l2=AH_CALIBRATOR_L2).fit(s1_df, y_col="y_ah", weight_col="w_ah")
+    seeded = _load_seed_calibrators() if use_cache else None
+    if seeded is not None:
+        cal_1x2, cal_ou, cal_ah = seeded
+    else:
+        s1_df = build_stage1_dataset(hist, burn_in_seasons=2, step_days=14, use_cache=use_cache, verbose=False)
+        cal_1x2 = MultinomialCalibrator().fit(s1_df)
+        cal_ou = BinaryCalibrator(OU_FEATURES, l2=OU_CALIBRATOR_L2).fit(s1_df, y_col="y_ou")
+        cal_ah = BinaryCalibrator(AH_FEATURES, l2=AH_CALIBRATOR_L2).fit(s1_df, y_col="y_ah", weight_col="w_ah")
+        _save_seed_calibrators(cal_1x2, cal_ou, cal_ah)
 
     today = pd.Timestamp.today().normalize()
     cur_season = season_codes(1)[0]

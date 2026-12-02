@@ -59,10 +59,20 @@ def fetch_league_xg(code, max_age_days=7, force=False, min_date="2020-07-01"):
     if not force and out.exists() and (time.time() - out.stat().st_mtime) < max_age_days * 86400:
         return pd.read_csv(out, parse_dates=["Date"])
 
+    # Fast cloud cold-start: use bundled compact pre-aggregated xG cache (avoids 100MB shots.csv RAM spikes)
+    seed_xg = Path(__file__).resolve().parent / "seed_cache" / f"xg_{code}.csv"
+    if not force and not out.exists() and seed_xg.exists():
+        try:
+            CACHE.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(seed_xg.read_bytes())
+            return pd.read_csv(out, parse_dates=["Date"])
+        except Exception:
+            return pd.read_csv(seed_xg, parse_dates=["Date"])
+
     url = f"{RELEASE_BASE}/{slug}.csv.zip"
     print(f"Fetching xG dataset for {code} ({slug})...", file=sys.stderr, flush=True)
     try:
-        r = requests.get(url, timeout=180, headers={"User-Agent": "edge-py/2.0"})
+        r = requests.get(url, timeout=30, headers={"User-Agent": "edge-py/2.0"})
         r.raise_for_status()
         with zipfile.ZipFile(io.BytesIO(r.content)) as z:
             matches = pd.read_csv(

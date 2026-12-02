@@ -127,7 +127,7 @@ def _fetch_json_cached(url, cache_name, max_age_s=7200):
             return json.loads(path.read_text(encoding="utf-8"))
         except Exception:
             pass
-    r = requests.get(url, headers=HEADERS, timeout=15)
+    r = requests.get(url, headers=HEADERS, timeout=6)
     r.raise_for_status()
     data = r.json()
     try:
@@ -837,6 +837,18 @@ def get_team_logos(hist=None, force=False):
         try:
             cached = json.loads(cache_path.read_text(encoding="utf-8"))
             if isinstance(cached, dict) and cached.get("by_name"):
+                return cached
+        except Exception:
+            pass
+
+    seed_logos = Path(__file__).resolve().parent / "seed_cache" / "team_logos_v2.json"
+    if not force and not cache_path.exists() and seed_logos.exists():
+        try:
+            raw = seed_logos.read_text(encoding="utf-8")
+            cached = json.loads(raw)
+            if isinstance(cached, dict) and cached.get("by_name"):
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                cache_path.write_text(raw, encoding="utf-8")
                 return cached
         except Exception:
             pass

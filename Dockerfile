@@ -13,6 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY alerts.py db.py edge.py xg_data.py match_intel.py tracker.py specials.py dashboard.py supabase_schema.sql ./
 COPY static ./static
+COPY seed_cache ./seed_cache
 
 RUN mkdir -p /data
 
