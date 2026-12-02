@@ -1167,6 +1167,17 @@ def compute_backtest_data(hist, test_seasons=3, step_days=14, use_cache=True, ma
     Return structured JSON-friendly walk-forward backtest report for market in {'1x2', 'ou25', 'ah'}.
     Zero look-ahead in both Stage 1 and Stage 2 calibration.
     """
+    if use_cache:
+        import json
+        seed_bt = Path(__file__).resolve().parent / "seed_cache" / "backtest_seed.json"
+        if seed_bt.exists():
+            try:
+                bt_all = json.loads(seed_bt.read_text(encoding="utf-8"))
+                key = f"{market}_{test_seasons}"
+                if bt_all.get("model_version") == MODEL_VERSION and key in (bt_all.get("reports") or {}):
+                    return bt_all["reports"][key]
+            except Exception:
+                pass
     xg_cov = float(100.0 * hist["xgH"].notna().mean()) if "xgH" in hist.columns else 0.0
     s1_df = build_stage1_dataset(hist, burn_in_seasons=2, step_days=step_days, use_cache=use_cache, verbose=False)
     seasons = sorted(s1_df.season.unique())[-test_seasons:]

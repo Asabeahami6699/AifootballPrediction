@@ -432,13 +432,20 @@ def build_recent_walkforward_audit(hist, limit=80):
     """
     max_date = hist["Date"].max().strftime("%Y-%m-%d")
     cache_sig = f"{edge.MODEL_VERSION}_{max_date}_{limit}"
-    if AUDIT_CACHE_FILE.exists():
-        try:
-            cached = json.loads(AUDIT_CACHE_FILE.read_text(encoding="utf-8"))
-            if cached.get("sig") == cache_sig and isinstance(cached.get("items"), list):
-                return cached["items"]
-        except Exception:
-            pass
+    seed_audit = Path(__file__).resolve().parent / "seed_cache" / "tracker_audit_seed.json"
+    for p, strict_sig in ((AUDIT_CACHE_FILE, True), (seed_audit, False)):
+        if p.exists():
+            try:
+                cached = json.loads(p.read_text(encoding="utf-8"))
+                items = cached.get("items")
+                sig = str(cached.get("sig") or "")
+                if isinstance(items, list) and (
+                    (strict_sig and sig == cache_sig)
+                    or (not strict_sig and sig.startswith(f"{edge.MODEL_VERSION}_") and len(items) > 0)
+                ):
+                    return items[:limit]
+            except Exception:
+                pass
 
     s1 = edge.build_stage1_dataset(hist, use_cache=True, verbose=False)
     seasons = sorted(s1["season"].unique())
