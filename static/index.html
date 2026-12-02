@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ProtocolGH AI Odds — Football xG &amp; Odds Analytics</title>
   <meta name="description" content="ProtocolGH AI Odds — 27 European Football Leagues AI xG, Dixon-Coles, Elo Predictions & Daily Special Stakes" />
   <meta name="theme-color" content="#0b101b" />
@@ -1292,6 +1292,270 @@
       gap: 10px;
       align-items: flex-end;
     }
+
+    /* Responsive helper grids */
+    .builder-meta-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .wa-config-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 12px;
+    }
+    .res-tiers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 8px;
+    }
+
+    /* Global horizontal overflow guard & smooth touch scrolling */
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+    .tabs {
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      max-width: 100%;
+    }
+    .mkt-pills {
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+
+    /* Tablet breakpoint (<= 960px) */
+    @media (max-width: 960px) {
+      header {
+        padding: 12px 16px;
+        gap: 10px;
+      }
+      .tabs {
+        order: 3;
+        width: 100%;
+      }
+      main {
+        padding: 16px 16px calc(40px + env(safe-area-inset-bottom));
+      }
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .pred-grid {
+        grid-template-columns: 1fr;
+      }
+      .slip-grid {
+        grid-template-columns: 1fr;
+      }
+      .wa-config-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Mobile breakpoint (<= 640px) */
+    @media (max-width: 640px) {
+      body {
+        font-size: 13.5px;
+      }
+      header {
+        position: relative;
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .brand {
+        gap: 9px;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .logo {
+        width: 34px;
+        height: 34px;
+      }
+      .brand h1 {
+        font-size: 15px;
+      }
+      .brand .sub {
+        font-size: 11px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 72vw;
+      }
+      .header-meta {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .header-meta .pill {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 11px;
+        padding: 4px 8px;
+      }
+      .header-meta .pill span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .tab-btn {
+        padding: 7px 11px;
+        font-size: 12px;
+      }
+      main {
+        padding: 12px 10px calc(36px + env(safe-area-inset-bottom));
+      }
+      .card {
+        padding: 13px 12px;
+        margin-bottom: 14px;
+      }
+      .card-head {
+        gap: 8px;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .kpi {
+        padding: 12px 12px;
+      }
+      .kpi .val {
+        font-size: 19px;
+      }
+      .kpi .note {
+        font-size: 11px;
+      }
+      .controls {
+        padding: 12px;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .ctrl {
+        flex: 1 1 100%;
+        min-width: 0;
+      }
+      .ctrl select,
+      .ctrl input[type="number"],
+      .ctrl input[type="text"],
+      .ctrl input[type="date"],
+      .ctrl input[type="url"] {
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: 36px;
+        font-size: 14px;
+      }
+      .ctrl input[type="range"] {
+        width: 100%;
+      }
+      .mpill {
+        padding: 6px 9px;
+        font-size: 11.5px;
+      }
+      .auto-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 11px 12px;
+      }
+      .auto-bar .btn {
+        align-self: flex-start;
+      }
+      .pred-card,
+      .slip-card {
+        padding: 13px 12px;
+      }
+      .pred-match {
+        font-size: 15px;
+      }
+      .pred-call-box {
+        padding: 10px 11px;
+        gap: 8px;
+      }
+      .pred-call-main {
+        font-size: 14px;
+      }
+      .pred-call-prob {
+        font-size: 19px;
+      }
+      .pred-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .pred-metrics > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+      .slip-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .builder-meta-grid {
+        grid-template-columns: 1fr;
+      }
+      .reason-row {
+        grid-template-columns: 82px 1fr;
+        gap: 6px;
+        font-size: 11.5px;
+      }
+      .cause-row {
+        grid-template-columns: 110px 1fr 50px;
+        gap: 6px;
+        font-size: 11.5px;
+      }
+      .pred-foot {
+        flex-wrap: wrap;
+      }
+      .chart-box {
+        height: 225px;
+      }
+      table {
+        font-size: 12px;
+      }
+      th, td {
+        padding: 8px 8px;
+      }
+      .drawer {
+        width: 100vw;
+        border-left: none;
+      }
+      .drawer-head {
+        padding: 13px 14px;
+      }
+      .drawer-body {
+        padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+      }
+      .toast {
+        left: 12px;
+        right: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        text-align: center;
+      }
+    }
+
+    /* Small phones (<= 380px) */
+    @media (max-width: 380px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .pred-call-box {
+        grid-template-columns: 1fr;
+      }
+      .pred-call-prob {
+        text-align: left;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1889,7 +2153,7 @@
               </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-bottom:10px">
+            <div class="builder-meta-grid">
               <div>
                 <label style="font-size:10.5px;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:3px">Slip Name</label>
                 <input type="text" id="b-title" value="My Custom Special" style="width:100%">
@@ -1967,7 +2231,7 @@
             <a id="wa-open-link" href="#" target="_blank" rel="noopener" class="btn btn-sm" style="display:none;background:rgba(37,211,102,0.16);border-color:rgba(37,211,102,0.55);color:#4ade80;text-decoration:none;font-weight:700">Open Channel ↗</a>
           </div>
 
-          <div style="display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:end;margin-bottom:12px">
+          <div class="wa-config-grid">
             <div>
               <label style="font-size:10.5px;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:4px">Channel Name</label>
               <input type="text" id="wa-name-in" placeholder="ProtocolGH AI Odds Channel" style="width:100%">
@@ -3952,7 +4216,7 @@
       $("res-learning-grid").style.display = isPendingMode ? "none" : "";
       if (!isPendingMode) {
         const tiersHtml = (sum.tiers || []).length
-          ? `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">` +
+          ? `<div class="res-tiers-grid">` +
             sum.tiers.map((t) => `
               <div class="pm-tile" style="text-align:center">
                 <div class="k">${esc(t.tier)}</div>
