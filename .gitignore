@@ -4,6 +4,7 @@ __pycache__/
 *.pyo
 data/
 *.png
+!static/*.png
 *.log
 .env
 .DS_Store

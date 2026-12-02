@@ -23,6 +23,7 @@ import uuid
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import uvicorn
 
@@ -87,6 +88,7 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(title="ProtocolGH AI Odds — Football Value & xG Predictor", lifespan=_lifespan)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 @app.middleware("http")
@@ -96,7 +98,7 @@ async def _optional_basic_auth(request: Request, call_next):
     Leaves /health open for cloud platform health checks, and stays open locally when unset.
     """
     pw = os.environ.get("APP_PASSWORD", "").strip()
-    if not pw or request.url.path == "/health":
+    if not pw or request.url.path in ("/health", "/favicon.ico", "/manifest.webmanifest", "/apple-touch-icon.png", "/sw.js") or request.url.path.startswith("/static/"):
         return await call_next(request)
 
     expected_user = os.environ.get("APP_USER", "admin").strip() or "admin"
@@ -371,6 +373,30 @@ def api_db_sync():
 @app.get("/")
 def index():
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return FileResponse(STATIC_DIR / "favicon.ico", media_type="image/x-icon")
+
+
+@app.get("/apple-touch-icon.png")
+def apple_touch_icon():
+    return FileResponse(STATIC_DIR / "apple-touch-icon.png", media_type="image/png")
+
+
+@app.get("/manifest.webmanifest")
+def web_manifest():
+    return FileResponse(STATIC_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(
+        STATIC_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/api/overview")

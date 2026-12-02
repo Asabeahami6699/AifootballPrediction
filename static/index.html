@@ -4,6 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ProtocolGH AI Odds — Football xG &amp; Odds Analytics</title>
+  <meta name="description" content="ProtocolGH AI Odds — 27 European Football Leagues AI xG, Dixon-Coles, Elo Predictions & Daily Special Stakes" />
+  <meta name="theme-color" content="#0b101b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ProtocolGH AI Odds" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <style>
     :root {
@@ -55,16 +65,23 @@
       gap: 12px;
     }
     .logo {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, #10b981, #0ea5e9);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      padding: 1.5px;
+      background: linear-gradient(135deg, #22d3ee, #ec4899);
       display: grid;
       place-items: center;
-      font-weight: 800;
-      color: #061018;
-      font-size: 16px;
-      letter-spacing: -0.5px;
+      flex-shrink: 0;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.28), 0 0 18px rgba(236, 72, 153, 0.18);
+    }
+    .logo img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
+      background: #000;
     }
     .brand h1 {
       margin: 0;
@@ -1280,7 +1297,7 @@
 <body>
   <header>
     <div class="brand">
-      <div class="logo">PG</div>
+      <div class="logo"><img src="/static/logo.png" alt="ProtocolGH AI Odds logo" width="40" height="40" /></div>
       <div>
         <h1>ProtocolGH AI Odds</h1>
           <div class="sub">27 European 1st &amp; 2nd Divisions · Tracked xG + Dixon-Coles + xG-Elo + Live Odds</div>
@@ -1299,6 +1316,7 @@
 
     <div class="header-meta">
       <span class="pill"><span class="dot"></span><span id="meta-status">Loading...</span></span>
+      <button class="btn" id="btn-install-pwa" style="display:none;border-color:rgba(34,211,238,0.45);color:#67e8f9">Install App</button>
       <button class="btn" id="btn-refresh">Refresh Data</button>
     </div>
   </header>
@@ -4089,6 +4107,33 @@
       $("btn-refresh").textContent = "Refresh Data";
       $("btn-refresh").disabled = false;
       showToast("Refreshed fixtures & xG models");
+    });
+
+    // Register PWA Service Worker & native Install App prompt
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+    let _deferredPwaPrompt = null;
+    const _pwaBtn = $("btn-install-pwa");
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      _deferredPwaPrompt = e;
+      if (_pwaBtn) _pwaBtn.style.display = "inline-flex";
+    });
+    if (_pwaBtn) {
+      _pwaBtn.addEventListener("click", async () => {
+        if (!_deferredPwaPrompt) return;
+        _deferredPwaPrompt.prompt();
+        try { await _deferredPwaPrompt.userChoice; } catch (_) {}
+        _deferredPwaPrompt = null;
+        _pwaBtn.style.display = "none";
+      });
+    }
+    window.addEventListener("appinstalled", () => {
+      if (_pwaBtn) _pwaBtn.style.display = "none";
+      showToast("ProtocolGH AI Odds installed!");
     });
 
     loadOverview();
