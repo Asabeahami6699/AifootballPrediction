@@ -570,6 +570,27 @@ class PoissonStrengthModel:
         m = self.matrix(home, away)
         return np.array([np.tril(m, -1).sum(), np.trace(m), np.triu(m, 1).sum()])
 
+    def to_dict(self):
+        return {
+            "promo_prior": float(self.promo_prior),
+            "use_dc": bool(self.use_dc),
+            "home": round(float(self.home), 5),
+            "mu": round(float(self.mu), 5),
+            "rho": round(float(self.rho), 5),
+            "att": {k: round(float(v), 5) for k, v in self.att.items()},
+            "dfn": {k: round(float(v), 5) for k, v in self.dfn.items()},
+        }
+
+    @classmethod
+    def from_dict(cls, d):
+        obj = cls(promo_prior=float(d["promo_prior"]), use_dc=bool(d["use_dc"]))
+        obj.home = float(d["home"])
+        obj.mu = float(d["mu"])
+        obj.rho = float(d["rho"])
+        obj.att = {k: float(v) for k, v in d["att"].items()}
+        obj.dfn = {k: float(v) for k, v in d["dfn"].items()}
+        return obj
+
 
 class XGEloTracker:
     """Sequential Elo updated with 35% actual result + 65% npxG expected result."""
@@ -624,6 +645,34 @@ class XGEloTracker:
         delta = self.k * mag * (score - exp_h)
         self.ratings[home] = rh + delta
         self.ratings[away] = ra - delta
+
+    def to_dict(self):
+        return {
+            "k": float(self.k),
+            "home_adv": float(self.home_adv),
+            "promo_elo": float(self.promo_elo),
+            "summer_revert": float(self.summer_revert),
+            "xg_weight": float(self.xg_weight),
+            "prev_season": self.prev_season,
+            "prev_teams": sorted(self.prev_teams),
+            "cur_teams": sorted(self.cur_teams),
+            "ratings": {k: round(float(v), 3) for k, v in self.ratings.items()},
+        }
+
+    @classmethod
+    def from_dict(cls, d):
+        obj = cls(
+            k=float(d["k"]),
+            home_adv=float(d["home_adv"]),
+            promo_elo=float(d["promo_elo"]),
+            summer_revert=float(d["summer_revert"]),
+            xg_weight=float(d["xg_weight"]),
+        )
+        obj.prev_season = d.get("prev_season")
+        obj.prev_teams = set(d.get("prev_teams") or [])
+        obj.cur_teams = set(d.get("cur_teams") or [])
+        obj.ratings = {k: float(v) for k, v in (d.get("ratings") or {}).items()}
+        return obj
 
 
 class LeagueStage1:
@@ -689,6 +738,23 @@ class LeagueStage1:
             "xg_elo_diff": xg_elo_diff,
             "promo_diff": promo_diff,
         }
+
+    def to_dict(self):
+        return {
+            "blend_dc": self.blend_dc.to_dict(),
+            "npxg": self.npxg.to_dict(),
+            "sot": self.sot.to_dict() if self.sot is not None else None,
+            "shots": self.shots.to_dict() if self.shots is not None else None,
+        }
+
+    @classmethod
+    def from_dict(cls, d):
+        obj = cls()
+        obj.blend_dc = PoissonStrengthModel.from_dict(d["blend_dc"])
+        obj.npxg = PoissonStrengthModel.from_dict(d["npxg"])
+        obj.sot = PoissonStrengthModel.from_dict(d["sot"]) if d.get("sot") else None
+        obj.shots = PoissonStrengthModel.from_dict(d["shots"]) if d.get("shots") else None
+        return obj
 
 
 # ----------------------------------------------------------- stage 2 models -
@@ -973,24 +1039,115 @@ def _save_seed_calibrators(cal_1x2, cal_ou, cal_ah, target_path=None):
         pass
 
 
-def fit_live_models(hist, use_cache=True):
+def _load_seed_live_models():
+    """Load pre-fitted 27-league Stage-1 + xG-Elo + Stage-2 bundle for instant cloud cold-start."""
+    import gzip, json
+    candidates = [
+        CACHE / "live_models_seed.json.gz",
+        Path(__file__).resolve().parent / "seed_cache" / "live_models_seed.json.gz",
+    ]
+    for p in candidates:
+        if p.exists():
+            try:
+                with gzip.open(p, "rt", encoding="utf-8") as fh:
+                    d = json.load(fh)
+                if d.get("model_version") != MODEL_VERSION:
+                    continue
+                cals = d.get("calibrators") or {}
+                lms = d.get("league_models") or {}
+                elos = d.get("league_elos") or {}
+                if not ({"1x2", "ou25", "ah"} <= set(cals.keys())):
+                    continue
+                if not all(c in lms and c in elos for c in LEAGUES):
+                    continue
+                cal_dict = {
+                    "1x2": MultinomialCalibrator.from_dict(cals["1x2"]),
+                    "ou25": BinaryCalibrator.from_dict(cals["ou25"]),
+                    "ah": BinaryCalibrator.from_dict(cals["ah"]),
+                }
+                lm_dict = {c: LeagueStage1.from_dict(lms[c]) for c in LEAGUES}
+                elo_dict = {c: XGEloTracker.from_dict(elos[c]) for c in LEAGUES}
+                return {
+                    "calibrators": cal_dict,
+                    "league_models": lm_dict,
+                    "league_elos": elo_dict,
+                    "cur_season": d.get("cur_season") or season_codes(1)[0],
+                    "league_max_date": d.get("league_max_date") or {},
+                }
+            except Exception:
+                pass
+    return None
+
+
+def _save_seed_live_models(cal_dict, league_models, league_elos, cur_season, league_max_date, target_path=None):
+    import gzip, json
+    payload = {
+        "model_version": MODEL_VERSION,
+        "cur_season": cur_season,
+        "league_max_date": league_max_date,
+        "calibrators": {
+            "1x2": cal_dict["1x2"].to_dict(),
+            "ou25": cal_dict["ou25"].to_dict(),
+            "ah": cal_dict["ah"].to_dict(),
+        },
+        "league_models": {c: league_models[c].to_dict() for c in LEAGUES if c in league_models},
+        "league_elos": {c: league_elos[c].to_dict() for c in LEAGUES if c in league_elos},
+    }
+    p = target_path or (CACHE / "live_models_seed.json.gz")
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(p, "wt", encoding="utf-8", compresslevel=6) as fh:
+            json.dump(payload, fh, separators=(",", ":"))
+    except Exception:
+        pass
+
+
+def fit_live_models(hist, use_cache=True, fast_boot=False, progress_cb=None):
     """Fit Stage-2 calibrators (1X2, O/U 2.5, AH) and current Stage-1 + xG-Elo models up to today."""
-    seeded = _load_seed_calibrators() if use_cache else None
-    if seeded is not None:
-        cal_1x2, cal_ou, cal_ah = seeded
+    cur_season = season_codes(1)[0]
+    seed_bundle = _load_seed_live_models() if use_cache else None
+    if seed_bundle is not None and fast_boot:
+        if progress_cb:
+            progress_cb("2/5 Loaded pre-fitted 27-league Dixon-Coles & xG-Elo models")
+        return (
+            seed_bundle["calibrators"],
+            seed_bundle["league_models"],
+            seed_bundle["league_elos"],
+            cur_season,
+        )
+
+    if seed_bundle is not None:
+        cal_dict = seed_bundle["calibrators"]
+        league_models = dict(seed_bundle["league_models"])
+        league_elos = dict(seed_bundle["league_elos"])
+        seed_dates = dict(seed_bundle.get("league_max_date") or {})
     else:
-        s1_df = build_stage1_dataset(hist, burn_in_seasons=2, step_days=14, use_cache=use_cache, verbose=False)
-        cal_1x2 = MultinomialCalibrator().fit(s1_df)
-        cal_ou = BinaryCalibrator(OU_FEATURES, l2=OU_CALIBRATOR_L2).fit(s1_df, y_col="y_ou")
-        cal_ah = BinaryCalibrator(AH_FEATURES, l2=AH_CALIBRATOR_L2).fit(s1_df, y_col="y_ah", weight_col="w_ah")
-        _save_seed_calibrators(cal_1x2, cal_ou, cal_ah)
+        seeded = _load_seed_calibrators() if use_cache else None
+        if seeded is not None:
+            cal_1x2, cal_ou, cal_ah = seeded
+        else:
+            s1_df = build_stage1_dataset(hist, burn_in_seasons=2, step_days=14, use_cache=use_cache, verbose=False)
+            cal_1x2 = MultinomialCalibrator().fit(s1_df)
+            cal_ou = BinaryCalibrator(OU_FEATURES, l2=OU_CALIBRATOR_L2).fit(s1_df, y_col="y_ou")
+            cal_ah = BinaryCalibrator(AH_FEATURES, l2=AH_CALIBRATOR_L2).fit(s1_df, y_col="y_ah", weight_col="w_ah")
+            _save_seed_calibrators(cal_1x2, cal_ou, cal_ah)
+        cal_dict = {"1x2": cal_1x2, "ou25": cal_ou, "ah": cal_ah}
+        league_models = {}
+        league_elos = {}
+        seed_dates = {}
 
     today = pd.Timestamp.today().normalize()
-    cur_season = season_codes(1)[0]
-    league_models = {}
-    league_elos = {}
-    for code in LEAGUES:
+    new_dates = {}
+    refitted_any = False
+    codes = list(LEAGUES.keys())
+    for idx_c, code in enumerate(codes, 1):
         lg = hist[hist.league == code].sort_values("Date").reset_index(drop=True)
+        max_dt = str(lg["Date"].max().date()) if len(lg) else ""
+        new_dates[code] = max_dt
+        if use_cache and code in league_models and code in league_elos and seed_dates.get(code) == max_dt:
+            continue
+        if progress_cb:
+            progress_cb(f"2/5 Fitting league {idx_c}/{len(codes)} ({code})...")
         lg_seasons = sorted(lg.season.unique())
         prev_s = lg_seasons[-2] if (len(lg_seasons) >= 2 and lg_seasons[-1] == cur_season) else lg_seasons[-1]
         prev_t = set(lg[lg.season == prev_s].HomeTeam) | set(lg[lg.season == prev_s].AwayTeam)
@@ -999,7 +1156,10 @@ def fit_live_models(hist, use_cache=True):
         for r in lg.itertuples():
             tracker.update(r.HomeTeam, r.AwayTeam, r.FTHG, r.FTAG, r.npxgH, r.npxgA, r.season)
         league_elos[code] = tracker
-    return {"1x2": cal_1x2, "ou25": cal_ou, "ah": cal_ah}, league_models, league_elos, cur_season
+        refitted_any = True
+    if refitted_any or seed_bundle is None:
+        _save_seed_live_models(cal_dict, league_models, league_elos, cur_season, new_dates)
+    return cal_dict, league_models, league_elos, cur_season
 
 
 def compute_backtest_data(hist, test_seasons=3, step_days=14, use_cache=True, market="1x2"):

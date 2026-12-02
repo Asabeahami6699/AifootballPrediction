@@ -13,6 +13,9 @@ from contextlib import asynccontextmanager
 import datetime as dt
 import json
 import os
+# Prevent OpenBLAS/OMP multi-thread futex contention on low-vCPU cloud containers (e.g. Render 0.1 vCPU)
+for _blas_var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_blas_var, "1")
 from pathlib import Path
 import secrets
 import threading
@@ -124,7 +127,12 @@ def _ensure_loaded(force=False, force_intel=False):
         _state["stage"] = "1/5 Loading 27-league historical match data & xG..."
         hist = edge.load_history(6)
         _state["stage"] = "2/5 Fitting 27-league Dixon-Coles & xG-Elo models..."
-        live = edge.fit_live_models(hist, use_cache=True)
+        live = edge.fit_live_models(
+            hist,
+            use_cache=True,
+            fast_boot=(not force),
+            progress_cb=lambda msg: _state.__setitem__("stage", msg),
+        )
         _state["stage"] = "3/5 Computing team power ratings & bookmaker odds..."
         upcoming = edge.compute_upcoming_data(hist, live_state=live, use_cache=True)
         ratings = edge.compute_team_ratings(hist, live_state=live, use_cache=True)
