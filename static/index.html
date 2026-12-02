@@ -1391,26 +1391,30 @@
     }
     .mobile-menu-sheet {
       position: fixed;
-      left: 10px;
+      top: calc(10px + env(safe-area-inset-top));
       right: 10px;
-      bottom: calc(84px + env(safe-area-inset-bottom));
-      max-height: calc(100vh - 168px);
-      overflow-y: auto;
-      z-index: 46;
+      bottom: calc(10px + env(safe-area-inset-bottom));
+      width: min(312px, 84vw);
+      z-index: 48;
+      display: flex;
+      flex-direction: column;
       border-radius: 26px;
-      padding: 14px;
-      background: linear-gradient(155deg, rgba(22, 34, 58, 0.86), rgba(11, 17, 31, 0.84));
+      padding: 16px 14px;
+      background: linear-gradient(160deg, rgba(22, 34, 58, 0.86), rgba(10, 16, 30, 0.84));
       backdrop-filter: blur(28px) saturate(200%);
       -webkit-backdrop-filter: blur(28px) saturate(200%);
       border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-      transform: translateY(24px) scale(0.97);
-      opacity: 0;
+      box-shadow: -14px 18px 54px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 1px 0 0 rgba(34, 211, 238, 0.12);
+      transform: translate3d(110%, 0, 0);
+      -webkit-transform: translate3d(110%, 0, 0);
+      opacity: 0.4;
       pointer-events: none;
-      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      will-change: transform;
     }
     .mobile-menu-sheet.open {
-      transform: translateY(0) scale(1);
+      transform: translate3d(0, 0, 0);
+      -webkit-transform: translate3d(0, 0, 0);
       opacity: 1;
       pointer-events: auto;
     }
@@ -1419,9 +1423,10 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding-bottom: 11px;
-      margin-bottom: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      flex-shrink: 0;
     }
     .mmenu-status {
       font-size: 11px;
@@ -1432,18 +1437,23 @@
       margin-top: 2px;
     }
     .mmenu-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      flex: 1 1 auto;
+      padding-right: 2px;
       margin-bottom: 12px;
     }
     .mobile-menu-item {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 11px 11px;
+      gap: 11px;
+      width: 100%;
+      padding: 11px 12px;
       border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       background: rgba(255, 255, 255, 0.045);
       color: var(--text);
       font-family: var(--sans);
@@ -1452,15 +1462,15 @@
       transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
       -webkit-tap-highlight-color: transparent;
     }
-    .mobile-menu-item:active { transform: scale(0.97); }
+    .mobile-menu-item:active { transform: scale(0.98); }
     .mobile-menu-item.active {
       background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(16, 185, 129, 0.18));
       border-color: rgba(103, 232, 249, 0.42);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
     .mobile-menu-item .mmi-ic {
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       border-radius: 11px;
       background: rgba(255, 255, 255, 0.07);
       display: grid;
@@ -1473,27 +1483,30 @@
       color: #ffffff;
     }
     .mobile-menu-item .mmi-t {
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 700;
       line-height: 1.2;
     }
     .mobile-menu-item .mmi-s {
-      font-size: 10.5px;
+      font-size: 11px;
       color: var(--muted);
       margin-top: 2px;
       line-height: 1.2;
     }
     .mmenu-actions {
       display: flex;
+      flex-direction: column;
       gap: 8px;
-      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+      flex-shrink: 0;
     }
     .mmenu-actions .btn {
-      flex: 1 1 130px;
+      width: 100%;
       border-radius: 14px;
       padding: 10px 12px;
       font-size: 12.5px;
-      background: rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.08);
       border-color: rgba(255, 255, 255, 0.16);
     }
 
@@ -1849,9 +1862,9 @@
         <span class="mmi-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
         <span><div class="mmi-t">xG Ratings</div><div class="mmi-s">27-league power</div></span>
       </button>
-      <button class="mobile-menu-item" data-tab="bankroll" style="grid-column:1 / -1">
+      <button class="mobile-menu-item" data-tab="bankroll">
         <span class="mmi-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
-        <span><div class="mmi-t">Bankroll Tracker</div><div class="mmi-s">Stake log, Kelly sizing &amp; Supabase equity curve</div></span>
+        <span><div class="mmi-t">Bankroll Tracker</div><div class="mmi-s">Stake log &amp; equity curve</div></span>
       </button>
     </div>
 
@@ -2733,6 +2746,17 @@
     if ($("btn-mobile-menu-bottom")) $("btn-mobile-menu-bottom").addEventListener("click", () => toggleMobileMenu());
     if ($("btn-mobile-menu-close")) $("btn-mobile-menu-close").addEventListener("click", () => toggleMobileMenu(false));
     if ($("mobile-menu-backdrop")) $("mobile-menu-backdrop").addEventListener("click", () => toggleMobileMenu(false));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleMobileMenu(false); });
+    // Swipe right on sidebar to close smoothly on touch phones
+    let _menuTouchX = null;
+    const _menuEl = $("mobile-menu-sheet");
+    if (_menuEl) {
+      _menuEl.addEventListener("touchstart", (e) => { _menuTouchX = e.touches[0].clientX; }, { passive: true });
+      _menuEl.addEventListener("touchend", (e) => {
+        if (_menuTouchX !== null && e.changedTouches[0].clientX - _menuTouchX > 55) toggleMobileMenu(false);
+        _menuTouchX = null;
+      }, { passive: true });
+    }
 
     function setMetaStatusText(txt) {
       if ($("meta-status")) $("meta-status").textContent = txt;
