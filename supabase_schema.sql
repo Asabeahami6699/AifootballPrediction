@@ -1,5 +1,5 @@
 -- ============================================================================
--- Edge Football Analytics — Supabase Schema
+-- ProtocolGH AI Odds — Supabase Schema
 -- Run this once in: Supabase Dashboard -> SQL Editor -> New Query -> Run
 -- ============================================================================
 

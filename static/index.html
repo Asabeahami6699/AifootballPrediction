@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Edge — Football xG &amp; Odds Analytics</title>
+  <title>ProtocolGH AI Odds — Football xG &amp; Odds Analytics</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <style>
     :root {
@@ -1280,9 +1280,9 @@
 <body>
   <header>
     <div class="brand">
-      <div class="logo">E</div>
+      <div class="logo">PG</div>
       <div>
-        <h1>Edge Football Analytics</h1>
+        <h1>ProtocolGH AI Odds</h1>
           <div class="sub">27 European 1st &amp; 2nd Divisions · Tracked xG + Dixon-Coles + xG-Elo + Live Odds</div>
       </div>
     </div>
@@ -1952,7 +1952,7 @@
           <div style="display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:end;margin-bottom:12px">
             <div>
               <label style="font-size:10.5px;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:4px">Channel Name</label>
-              <input type="text" id="wa-name-in" placeholder="Edge Football Daily Picks" style="width:100%">
+              <input type="text" id="wa-name-in" placeholder="ProtocolGH AI Odds Channel" style="width:100%">
             </div>
             <div>
               <label style="font-size:10.5px;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:4px">WhatsApp Channel Link</label>
@@ -3750,7 +3750,7 @@
     function applyAlertsData(al) {
       state.alerts = al;
       const wa = al.whatsapp || {};
-      $("wa-name-in").value = wa.channel_name || "Edge Football AI Channel";
+      $("wa-name-in").value = wa.channel_name || "ProtocolGH AI Odds";
       $("wa-url-in").value = wa.channel_url || "";
       const openLink = $("wa-open-link");
       if (wa.channel_url) {

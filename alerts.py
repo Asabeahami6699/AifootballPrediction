@@ -66,7 +66,7 @@ def get_whatsapp_config() -> dict:
         cfg = {}
     env_url = (os.environ.get("WHATSAPP_CHANNEL_URL") or "").strip()
     url = (cfg.get("channel_url") or env_url or "").strip()
-    name = (cfg.get("channel_name") or "Edge Football AI Channel").strip()
+    name = (cfg.get("channel_name") or "ProtocolGH AI Odds").strip()
     return {
         "channel_url": url,
         "channel_name": name,
@@ -77,10 +77,10 @@ def get_whatsapp_config() -> dict:
 def save_whatsapp_config(channel_url: str, channel_name: str = "") -> dict:
     """Persist WhatsApp Channel link & name into Supabase `app_meta`."""
     clean_url = (channel_url or "").strip()
-    clean_name = (channel_name or "Edge Football AI Channel").strip()[:80]
+    clean_name = (channel_name or "ProtocolGH AI Odds").strip()[:80]
     cfg = {
         "channel_url": clean_url,
-        "channel_name": clean_name or "Edge Football AI Channel",
+        "channel_name": clean_name or "ProtocolGH AI Odds",
         "updated_at": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
     }
     db.save_meta_json(WA_META_KEY, WA_FILE, cfg)
@@ -102,7 +102,7 @@ def format_whatsapp_digest(pred_pack: dict, bankroll: float = 1000.0, window: st
     top5 = day_preds[:5]
 
     lines = [
-        f"*EDGE FOOTBALL AI — DAILY SPECIAL STAKES ({today_s})*",
+        f"*PROTOCOLGH AI ODDS — DAILY SPECIAL STAKES ({today_s})*",
         f"_Scanned {sp['fixtures_scanned']} fixtures | Strict Daily Risk Cap: {sp['total_daily_risk_pct']}% (${sp['total_daily_risk_amt']:.2f})_",
         "",
     ]
@@ -153,7 +153,7 @@ def format_daily_digest(pred_pack: dict, bankroll: float = 1000.0, window: str =
     top5 = day_preds[:5]
 
     lines = [
-        f"EDGE FOOTBALL AI — DAILY SPECIAL STAKES ({today_s})",
+        f"PROTOCOLGH AI ODDS — DAILY SPECIAL STAKES ({today_s})",
         f"Scanned: {sp['fixtures_scanned']} fixtures | Risk Cap: {sp['total_daily_risk_pct']}% (${sp['total_daily_risk_amt']:.2f} on ${sp['bankroll']:.0f})",
         "",
     ]

@@ -86,7 +86,7 @@ async def _lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Edge — Football Value & xG Predictor", lifespan=_lifespan)
+app = FastAPI(title="ProtocolGH AI Odds — Football Value & xG Predictor", lifespan=_lifespan)
 
 
 @app.middleware("http")
@@ -113,7 +113,7 @@ async def _optional_basic_auth(request: Request, call_next):
     return Response(
         content="Authentication required",
         status_code=401,
-        headers={"WWW-Authenticate": 'Basic realm="Edge Football Analytics"'},
+        headers={"WWW-Authenticate": 'Basic realm="ProtocolGH AI Odds"'},
     )
 
 
@@ -341,7 +341,7 @@ class AlertSendReq(BaseModel):
 
 class WhatsAppConfigReq(BaseModel):
     channel_url: str = ""
-    channel_name: str = "Edge Football AI Channel"
+    channel_name: str = "ProtocolGH AI Odds"
 
 
 # --------------------------------------------------------------- routes ----
