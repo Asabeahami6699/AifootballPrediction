@@ -1,0 +1,4095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edge — Football xG &amp; Odds Analytics</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --bg-elev: #121928;
+      --bg-card: #161f32;
+      --bg-hover: #1c2740;
+      --border: #24314d;
+      --text: #e6edf7;
+      --muted: #8b9bb8;
+      --dim: #5d6e8d;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --violet: #a78bfa;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 16, 27, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #10b981, #0ea5e9);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #061018;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand .sub {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-elev);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .btn {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn:hover { background: var(--bg-hover); border-color: #364970; }
+    .btn-accent {
+      background: var(--accent);
+      color: #051610;
+      border-color: var(--accent);
+    }
+    .btn-accent:hover { background: #14cf91; }
+    .btn-sm { padding: 4px 9px; font-size: 11px; border-radius: 6px; }
+    .btn-danger { color: var(--rose); border-color: rgba(244, 63, 94, 0.35); }
+    .btn-danger:hover { background: rgba(244, 63, 94, 0.14); }
+
+    main {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 17px;
+    }
+    .kpi .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi .val {
+      font-size: 24px;
+      font-weight: 700;
+      font-family: var(--mono);
+      letter-spacing: -0.02em;
+    }
+    .kpi .note {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--dim);
+    }
+    .pos { color: var(--accent); }
+    .neg { color: var(--rose); }
+    .warn { color: var(--amber); }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .card-sub {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: flex-end;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .ctrl {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .ctrl label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .ctrl input[type="number"],
+    .ctrl input[type="text"],
+    .ctrl select,
+    .card input[type="number"],
+    .card input[type="text"],
+    .card input[type="url"] {
+      background: var(--bg-card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-family: var(--sans);
+      min-width: 96px;
+    }
+    .ctrl input[type="range"] {
+      accent-color: var(--accent);
+      width: 125px;
+      cursor: pointer;
+    }
+    .league-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .lpill {
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .lpill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 10px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 10px;
+      border-bottom: 1px solid rgba(36, 49, 77, 0.55);
+      vertical-align: middle;
+    }
+    tr:hover td { background: rgba(28, 39, 64, 0.45); }
+    .num { font-family: var(--mono); text-align: right; white-space: nowrap; }
+    th.num { text-align: right; }
+
+    .lg-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--blue);
+    }
+    .match-name { font-weight: 600; color: var(--text); }
+    .match-meta { font-size: 11px; color: var(--dim); font-family: var(--mono); margin-top: 2px; }
+
+    .prob-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 175px;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-family: var(--mono);
+    }
+    .bar-lbl { width: 26px; color: var(--dim); }
+    .bar {
+      flex: 1;
+      height: 8px;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      background: #0d1422;
+    }
+    .seg-h { background: #10b981; }
+    .seg-d { background: #64748b; }
+    .seg-a { background: #38bdf8; }
+    .bar-nums { width: 88px; text-align: right; color: var(--muted); }
+
+    .val-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      white-space: nowrap;
+    }
+    .val-none { color: var(--dim); font-size: 12px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 18px;
+    }
+    .chart-box {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .st-open { background: rgba(56, 189, 248, 0.16); color: var(--blue); }
+    .st-won, .st-half_won { background: rgba(16, 185, 129, 0.18); color: var(--accent); }
+    .st-lost, .st-half_lost { background: rgba(244, 63, 94, 0.16); color: var(--rose); }
+    .st-void { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
+
+    .mkt-pills {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .mpill {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .mpill:hover { color: var(--text); }
+    .mpill.active {
+      background: var(--accent);
+      color: #051610;
+    }
+    .line-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      background: rgba(167, 139, 250, 0.16);
+      color: var(--violet);
+      margin-right: 5px;
+    }
+    .btn-brief {
+      color: var(--blue);
+      border-color: rgba(56, 189, 248, 0.35);
+      margin-right: 4px;
+    }
+    .btn-brief:hover { background: rgba(56, 189, 248, 0.14); }
+
+    /* Slide-over Match Brief Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 8, 16, 0.68);
+      backdrop-filter: blur(3px);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s ease;
+    }
+    .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(600px, 95vw);
+      background: var(--bg-elev);
+      border-left: 1px solid var(--border);
+      z-index: 45;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -12px 0 40px rgba(0, 0, 0, 0.55);
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      background: var(--bg-card);
+    }
+    .drawer-body {
+      padding: 18px 20px 32px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .brief-sec {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+    }
+    .brief-sec h3 {
+      margin: 0 0 10px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .flag-item {
+      padding: 8px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      margin-bottom: 6px;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.10);
+      color: #fde68a;
+    }
+    .flag-item.sev-high {
+      border-color: rgba(244, 63, 94, 0.45);
+      background: rgba(244, 63, 94, 0.12);
+      color: #fda4af;
+    }
+    .flag-item.sev-info {
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.10);
+      color: #bae6fd;
+    }
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 560px) { .split-2 { grid-template-columns: 1fr; } }
+    .team-col-title {
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .inj-item {
+      padding: 7px 9px;
+      border-radius: 7px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .inj-item.is-key { border-color: rgba(244, 63, 94, 0.5); }
+    .key-tag {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      background: rgba(244, 63, 94, 0.22);
+      color: #fb7185;
+      margin-left: 5px;
+    }
+    .xi-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .xi-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 6px;
+      border-radius: 5px;
+      background: rgba(11, 16, 27, 0.55);
+    }
+    .form-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+    .fpill {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      font-family: var(--mono);
+    }
+    .fpill-W { background: rgba(16, 185, 129, 0.2); color: var(--accent); border: 1px solid rgba(16, 185, 129, 0.4); }
+    .fpill-D { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
+    .fpill-L { background: rgba(244, 63, 94, 0.2); color: var(--rose); border: 1px solid rgba(244, 63, 94, 0.4); }
+    .news-item {
+      display: block;
+      padding: 9px 10px;
+      border-radius: 7px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      margin-bottom: 7px;
+      transition: 0.15s ease;
+    }
+    .news-item:hover { border-color: var(--blue); background: var(--bg-hover); }
+    .news-title { font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+    .news-meta { font-size: 11px; color: var(--dim); margin-top: 3px; font-family: var(--mono); }
+    .model-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .ms-box {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+    }
+    .ms-box .ms-lbl { color: var(--dim); text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em; }
+    .ms-box .ms-val { font-family: var(--mono); font-size: 13px; font-weight: 700; margin-top: 2px; }
+
+    /* Today's Automated Predictions Cards */
+    .auto-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 12.5px;
+    }
+    .pulse-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 2s infinite;
+      margin-right: 7px;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .pred-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 540px) { .pred-grid { grid-template-columns: 1fr; } }
+    .pred-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.15s ease;
+    }
+    .pred-card:hover { border-color: #364b75; }
+    .pred-card.is-today { border-color: rgba(16, 185, 129, 0.45); }
+    .pred-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .day-tag {
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .day-today { background: rgba(16, 185, 129, 0.2); color: var(--accent); }
+    .day-tomorrow { background: rgba(56, 189, 248, 0.18); color: var(--blue); }
+    .day-upcoming { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+    .conf-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+    .conf-HIGH { background: rgba(16, 185, 129, 0.2); color: var(--accent); border: 1px solid rgba(16, 185, 129, 0.4); }
+    .conf-MEDIUM { background: rgba(56, 189, 248, 0.18); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .conf-TOSS-UP { background: rgba(245, 158, 11, 0.16); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .pred-match {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+    .pred-call-box {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(14, 165, 233, 0.08));
+      border: 1px solid rgba(16, 185, 129, 0.30);
+      border-radius: 9px;
+      padding: 11px 13px;
+    }
+    .pred-call-main { font-size: 15px; font-weight: 800; color: var(--text); }
+    .pred-call-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+    .pred-call-prob {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent);
+      text-align: right;
+    }
+    .pred-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .pm-tile {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .pm-tile .k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--dim); }
+    .pm-tile .v { font-family: var(--mono); font-size: 12.5px; font-weight: 700; margin-top: 2px; }
+    .score-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .schip {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    .schip span { color: var(--dim); margin-left: 4px; font-size: 10.5px; }
+    .reasons-box {
+      background: rgba(11, 16, 27, 0.58);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 13px;
+    }
+    .reasons-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .reason-row {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.42;
+      padding: 5px 0;
+      border-top: 1px solid rgba(36, 49, 77, 0.45);
+    }
+    .reason-row:first-of-type { border-top: none; padding-top: 0; }
+    .rtag {
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--blue);
+      white-space: nowrap;
+    }
+    .rtag-inj { color: #fb7185; }
+    .rtag-xg { color: var(--accent); }
+    .rtag-form { color: var(--amber); }
+    .rtag-mkt { color: var(--violet); }
+    .pred-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    /* Today's Automated Predictions Cards */
+    .auto-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 12.5px;
+    }
+    .pulse-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 2s infinite;
+      margin-right: 7px;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .pred-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 540px) { .pred-grid { grid-template-columns: 1fr; } }
+    .pred-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.15s ease;
+    }
+    .pred-card:hover { border-color: #364b75; }
+    .pred-card.is-today { border-color: rgba(16, 185, 129, 0.45); }
+    .pred-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .day-tag {
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .day-today { background: rgba(16, 185, 129, 0.2); color: var(--accent); }
+    .day-tomorrow { background: rgba(56, 189, 248, 0.18); color: var(--blue); }
+    .day-upcoming { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+    .conf-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+    .conf-HIGH { background: rgba(16, 185, 129, 0.2); color: var(--accent); border: 1px solid rgba(16, 185, 129, 0.4); }
+    .conf-MEDIUM { background: rgba(56, 189, 248, 0.18); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .conf-TOSS-UP { background: rgba(245, 158, 11, 0.16); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .pred-match {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+    .pred-call-box {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(14, 165, 233, 0.08));
+      border: 1px solid rgba(16, 185, 129, 0.30);
+      border-radius: 9px;
+      padding: 11px 13px;
+    }
+    .pred-call-main { font-size: 15px; font-weight: 800; color: var(--text); }
+    .pred-call-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+    .pred-call-prob {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--accent);
+      text-align: right;
+    }
+    .pred-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .pm-tile {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .pm-tile .k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--dim); }
+    .pm-tile .v { font-family: var(--mono); font-size: 12.5px; font-weight: 700; margin-top: 2px; }
+    .score-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .schip {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    .schip span { color: var(--dim); margin-left: 4px; font-size: 10.5px; }
+    .reasons-box {
+      background: rgba(11, 16, 27, 0.58);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 13px;
+    }
+    .reasons-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .reason-row {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.42;
+      padding: 5px 0;
+      border-top: 1px solid rgba(36, 49, 77, 0.45);
+    }
+    .reason-row:first-of-type { border-top: none; padding-top: 0; }
+    .rtag {
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--blue);
+      white-space: nowrap;
+    }
+    .rtag-inj { color: #fb7185; }
+    .rtag-xg { color: var(--accent); }
+    .rtag-form { color: var(--amber); }
+    .rtag-mkt { color: var(--violet); }
+    .pred-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .rank-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(56, 189, 248, 0.22));
+      color: #e6edf7;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+    .rank-pill.top-tier {
+      background: linear-gradient(135deg, #10b981, #0ea5e9);
+      color: #051610;
+      border-color: transparent;
+    }
+    .rtag-h2h { color: #38bdf8; }
+    .res-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .res-won {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+    .res-lost {
+      background: rgba(244, 63, 94, 0.18);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.48);
+    }
+    .res-pend {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.30);
+    }
+    .team-logo-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      vertical-align: middle;
+      position: relative;
+    }
+    .team-logo {
+      display: block;
+      object-fit: contain;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+      user-select: none;
+    }
+    .team-monogram {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      font-family: var(--mono);
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.02em;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .team-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      vertical-align: middle;
+    }
+    .match-crest-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .vs-sep {
+      color: var(--dim);
+      font-weight: 600;
+      font-size: 0.86em;
+    }
+    .sp-subpanel { display: none; }
+    .sp-subpanel.active { display: block; }
+    .builder-layout {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .builder-layout { grid-template-columns: 1fr; }
+    }
+    .cat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .opt-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 9px;
+    }
+    @media (max-width: 600px) {
+      .opt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .opt-btn {
+      text-align: left;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.14s ease;
+      font-size: 11.5px;
+    }
+    .opt-btn:hover { border-color: var(--border-hi); background: rgba(30, 41, 59, 0.85); }
+    .opt-btn.g-SAFE { border-left: 3px solid var(--accent); }
+    .opt-btn.g-CAUTION { border-left: 3px solid var(--amber); }
+    .opt-btn.g-TRAP { border-left: 3px solid var(--red); opacity: 0.82; }
+    .opt-btn.selected {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--blue);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+    .verdict-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .v-STRICT { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .v-CAUTION { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .v-HIGH { background: rgba(244, 63, 94, 0.18); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.48); }
+    .warn-chip {
+      display: block;
+      font-size: 11px;
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.10);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      border-radius: 6px;
+      padding: 5px 8px;
+      margin-top: 5px;
+    }
+    .alert-pre {
+      background: #070d19;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .pm-box {
+      margin-top: 8px;
+      background: rgba(244, 63, 94, 0.07);
+      border: 1px solid rgba(244, 63, 94, 0.28);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .loss-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(244, 63, 94, 0.22);
+      color: #fda4af;
+      margin-right: 5px;
+      margin-bottom: 4px;
+    }
+    .loss-tag.var {
+      background: rgba(245, 158, 11, 0.20);
+      color: #fcd34d;
+    }
+    .imp-item {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .imp-item:last-child { margin-bottom: 0; }
+    .imp-head { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 12.5px; margin-bottom: 4px; }
+    .imp-pill {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .imp-ACTION { background: rgba(245, 158, 11, 0.20); color: #fbbf24; }
+    .imp-HIGH { background: rgba(244, 63, 94, 0.22); color: #fb7185; }
+    .imp-GOOD { background: rgba(16, 185, 129, 0.20); color: #34d399; }
+    .imp-INFO { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .cause-row {
+      display: grid;
+      grid-template-columns: 165px 1fr 56px;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0;
+      font-size: 12px;
+    }
+    .cause-bar-bg {
+      height: 8px;
+      background: rgba(36, 49, 77, 0.65);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .cause-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f43f5e, #fb7185);
+      border-radius: 99px;
+    }
+    .res-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 13px 15px;
+      margin-bottom: 10px;
+    }
+    .res-item.is-won { border-left: 3px solid #10b981; }
+    .res-item.is-lost { border-left: 3px solid #f43f5e; }
+    .res-item.is-pend { border-left: 3px solid #64748b; }
+    .slip-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .slip-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .slip-card.risk-LOW { border-top: 3px solid #10b981; }
+    .slip-card.risk-MEDIUM { border-top: 3px solid #38bdf8; }
+    .slip-card.risk-HIGH { border-top: 3px solid #a78bfa; }
+    .slip-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .leg-row {
+      background: rgba(11, 16, 27, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .mkt-chip {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+    .mkt-STRAIGHT { background: rgba(16, 185, 129, 0.20); color: #34d399; }
+    .mkt-DOUBLE_CHANCE { background: rgba(56, 189, 248, 0.20); color: #7dd3fc; }
+    .mkt-OVER_15, .mkt-OVER_25, .mkt-UNDER_35 { background: rgba(245, 158, 11, 0.20); color: #fcd34d; }
+    .mkt-BTTS { background: rgba(167, 139, 250, 0.22); color: #c4b5fd; }
+    .rule-ok {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+      font-family: var(--mono);
+      font-size: 10px;
+      margin-right: 4px;
+    }
+    .trap-row {
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.07);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .banner {
+      background: rgba(245, 158, 11, 0.10);
+      border: 1px solid rgba(245, 158, 11, 0.30);
+      color: #fcd34d;
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 12px;
+      margin-bottom: 16px;
+    }
+    .loading {
+      padding: 48px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 9px;
+      font-size: 13px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: 0.2s ease;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">E</div>
+      <div>
+        <h1>Edge Football Analytics</h1>
+          <div class="sub">27 European 1st &amp; 2nd Divisions · Tracked xG + Dixon-Coles + xG-Elo + Live Odds</div>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="predictions">Today's Predictions</button>
+      <button class="tab-btn" data-tab="specials">AI Special Stakes</button>
+      <button class="tab-btn" data-tab="results">Results &amp; Learning</button>
+      <button class="tab-btn" data-tab="upcoming">Value Scanner</button>
+      <button class="tab-btn" data-tab="backtest">Walk-Forward Backtest</button>
+      <button class="tab-btn" data-tab="ratings">Team xG Ratings</button>
+      <button class="tab-btn" data-tab="bankroll">Bankroll Tracker</button>
+    </nav>
+
+    <div class="header-meta">
+      <span class="pill"><span class="dot"></span><span id="meta-status">Loading...</span></span>
+      <button class="btn" id="btn-refresh">Refresh Data</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===================== TODAY'S PREDICTIONS TAB ===================== -->
+    <section id="tab-predictions" class="panel active">
+      <div class="auto-bar">
+        <div>
+          <span class="pulse-dot"></span>
+          <strong>Automated Prediction Engine</strong> —
+          <span id="pred-auto-status">Syncing live FotMob schedules, injuries, rest days &amp; calibrated xG models...</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn btn-sm" id="btn-pred-refresh">↻ Run Now</button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl">
+          <label>Shortlist (Best Ranked)</label>
+          <div class="mkt-pills" id="pred-top-pills">
+            <button class="mpill" data-top="2">Best 2</button>
+            <button class="mpill" data-top="5">Best 5</button>
+            <button class="mpill active" data-top="10">Best 10</button>
+            <button class="mpill" data-top="15">Best 15</button>
+            <button class="mpill" data-top="20">Best 20</button>
+            <button class="mpill" data-top="0">All</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>Matchday Window</label>
+          <div class="mkt-pills" id="pred-day-pills">
+            <button class="mpill active" data-day="today_plus">Today &amp; Tomorrow</button>
+            <button class="mpill" data-day="today">Today Only</button>
+            <button class="mpill" data-day="week">All 7 Days</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>League (27)</label>
+          <select id="pred-league-select" style="min-width:175px"></select>
+        </div>
+        <div class="ctrl">
+          <label>Conviction</label>
+          <select id="pred-conf">
+            <option value="ALL">All Predictions</option>
+            <option value="HIGH">High Conviction Only</option>
+            <option value="HIGH_MED">High &amp; Medium</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="pred-kpis"></div>
+
+      <div class="pred-grid" id="pred-grid">
+        <div class="loading">Generating automated daily predictions and explanations...</div>
+      </div>
+    </section>
+
+    <!-- ===================== UPCOMING VALUE TAB ===================== -->
+    <section id="tab-upcoming" class="panel">
+      <div class="banner">
+        <strong>Workflow tip:</strong> Switch between <strong>1X2</strong>, <strong>Over/Under 2.5</strong>, and <strong>Asian Handicap</strong> models below, then click <strong>Brief</strong> on any flagged fixture to inspect live FotMob injuries, predicted/confirmed XI, form, and breaking team news before placing a bet.
+      </div>
+
+      <div class="controls">
+        <div class="ctrl">
+          <label>Market</label>
+          <div class="mkt-pills" id="up-market-pills">
+            <button class="mpill active" data-mkt="1x2">1X2 Result</button>
+            <button class="mpill" data-mkt="ou25">Over / Under 2.5</button>
+            <button class="mpill" data-mkt="ah">Asian Handicap</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>League (27)</label>
+          <select id="up-league-select" style="min-width:175px"></select>
+        </div>
+        <div class="ctrl">
+          <label>Odds Source</label>
+          <select id="ctrl-odds">
+            <option value="open">Opening (BFE / Avg)</option>
+            <option value="max">Best Price (Max)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Min Edge: <span id="lbl-edge">5%</span></label>
+          <input type="range" id="ctrl-edge" min="0" max="25" step="1" value="5" />
+        </div>
+        <div class="ctrl">
+          <label>Market Blend: <span id="lbl-blend">0%</span></label>
+          <input type="range" id="ctrl-blend" min="0" max="75" step="5" value="0" />
+        </div>
+        <div class="ctrl">
+          <label>Max Odds</label>
+          <input type="number" id="ctrl-maxodds" min="1.2" max="50" step="0.5" value="5.0" style="width:82px" />
+        </div>
+        <div class="ctrl">
+          <label>Bankroll ($)</label>
+          <input type="number" id="ctrl-bankroll" min="10" step="50" value="1000" style="width:96px" />
+        </div>
+        <div class="ctrl" style="flex-direction:row;align-items:center;gap:7px;padding-bottom:6px">
+          <input type="checkbox" id="ctrl-valonly" />
+          <label for="ctrl-valonly" style="margin:0;cursor:pointer">Value flags only</label>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="upcoming-kpis"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" id="up-table-title">Upcoming Fixtures — 1X2 Model vs. Market Probabilities</h2>
+            <div class="card-sub" id="up-table-sub">Green = Home · Slate = Draw · Blue = Away · Stake = Quarter-Kelly capped at 2% bankroll</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>League</th>
+                <th>Match &amp; Projected xG / Elo</th>
+                <th id="th-prob">Model vs Market (H / D / A)</th>
+                <th class="num" id="th-odds">Odds (H / D / A)</th>
+                <th>Value Signal</th>
+                <th class="num">Kelly Stake</th>
+                <th class="num">Action</th>
+              </tr>
+            </thead>
+            <tbody id="upcoming-tbody">
+              <tr><td colspan="8" class="loading">Loading fixtures and fitted xG models...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== BACKTEST TAB ===================== -->
+    <section id="tab-backtest" class="panel">
+      <div class="controls">
+        <div class="ctrl">
+          <label>Market</label>
+          <div class="mkt-pills" id="bt-market-pills">
+            <button class="mpill active" data-mkt="1x2">1X2 Result</button>
+            <button class="mpill" data-mkt="ou25">Over / Under 2.5</button>
+            <button class="mpill" data-mkt="ah">Asian Handicap</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>Walk-Forward Test Window</label>
+          <select id="bt-seasons">
+            <option value="3" selected>Last 3 Seasons (24/25 – 26/27)</option>
+            <option value="2">Last 2 Seasons (25/26 – 26/27)</option>
+            <option value="1">Current Season (26/27)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Equity Curve Odds</label>
+          <select id="bt-odds-key">
+            <option value="open">Exchange/Avg Opening</option>
+            <option value="max_open">Best-Price Opening (Max)</option>
+            <option value="close">Sharp Closing (BFECH/PSCH)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Equity Curve Edge Threshold</label>
+          <select id="bt-edge-key">
+            <option value="0.00">EV &gt; 0%</option>
+            <option value="0.02">EV &gt; 2%</option>
+            <option value="0.05" selected>EV &gt; 5%</option>
+            <option value="0.10">EV &gt; 10%</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="bt-kpis"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Probability Calibration (Reliability)</h2>
+              <div class="card-sub">Predicted win probability vs. realized hit rate (closer to diagonal = better)</div>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chart-cal"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Per-League Log-Loss Comparison</h2>
+              <div class="card-sub">Lower log-loss = sharper probabilities (Calibrated xG Model vs. Opening &amp; Closing Market)</div>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chart-league"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Simulated Flat-Stake Cumulative P&amp;L (1 Unit / Bet)</h2>
+            <div class="card-sub" id="bt-curve-sub">Strict walk-forward out-of-sample simulation with zero look-ahead</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chart-pnl"></canvas></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">Model Accuracy Benchmark</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Model</th><th class="num">Log-Loss</th><th class="num">vs Open</th><th class="num">vs Close</th><th class="num">Brier</th></tr>
+              </thead>
+              <tbody id="bt-models-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 class="card-title">ROI &amp; Closing Line Value (CLV)</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Odds Set</th><th class="num">Min Edge</th><th class="num">Bets</th><th class="num">Flat ROI</th><th class="num">Mean CLV</th></tr>
+              </thead>
+              <tbody id="bt-roi-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TEAM RATINGS TAB ===================== -->
+    <section id="tab-ratings" class="panel">
+      <div class="controls">
+        <div class="ctrl">
+          <label>Select League (27)</label>
+          <select id="ratings-league-select" style="min-width:210px"></select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Attack vs. Defence Quadrant (Goals + xG)</h2>
+              <div class="card-sub">Top-right = elite attack &amp; elite defence · Bottom-left = relegation zone</div>
+            </div>
+          </div>
+          <div class="chart-box" style="height:360px"><canvas id="chart-ratings"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="ratings-table-title">Team Power Ratings</h2>
+              <div class="card-sub">Sorted by composite net strength (Attack + Defence log-rate advantage)</div>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:360px;overflow-y:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Team</th>
+                  <th class="num">xG-Elo</th>
+                  <th class="num">Attack</th>
+                  <th class="num">Defence</th>
+                  <th class="num">Net</th>
+                  <th class="num">npxG Net</th>
+                </tr>
+              </thead>
+              <tbody id="ratings-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== BANKROLL TRACKER TAB ===================== -->
+    <section id="tab-bankroll" class="panel">
+      <div class="kpi-grid" id="bk-kpis"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Bankroll Equity Curve</h2>
+              <div class="card-sub">Realized bankroll progression across settled bets</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span style="font-size:12px;color:var(--muted)">Starting ($):</span>
+              <input type="number" id="bk-start-input" min="10" step="50" style="width:92px;background:var(--bg-elev);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 8px" />
+              <button class="btn btn-sm" id="bk-start-save">Save</button>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="chart-equity"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Log a Bet Manually</h2>
+              <div class="card-sub">Or use the "+ Track" button on any upcoming fixture</div>
+            </div>
+          </div>
+          <form id="bet-form" class="form-row">
+            <div class="ctrl" style="flex:1;min-width:140px">
+              <label>Match</label>
+              <input type="text" id="f-match" placeholder="Arsenal v Man City" required />
+            </div>
+            <div class="ctrl">
+              <label>League</label>
+              <select id="f-league">
+                <option value="E0">E0</option>
+                <option value="SP1">SP1</option>
+                <option value="D1">D1</option>
+                <option value="I1">I1</option>
+                <option value="F1">F1</option>
+              </select>
+            </div>
+            <div class="ctrl">
+              <label>Date</label>
+              <input type="text" id="f-date" placeholder="2026-12-01" style="width:110px" required />
+            </div>
+            <div class="ctrl">
+              <label>Pick</label>
+              <select id="f-pick" style="min-width:98px">
+                <option value="H">Home (H)</option>
+                <option value="D">Draw (D)</option>
+                <option value="A">Away (A)</option>
+                <option value="O2.5">Over 2.5</option>
+                <option value="U2.5">Under 2.5</option>
+                <option value="AH-H">Home AH</option>
+                <option value="AH-A">Away AH</option>
+              </select>
+            </div>
+            <div class="ctrl">
+              <label>AH Line</label>
+              <input type="number" id="f-line" step="0.25" placeholder="e.g. -0.5" style="width:82px" />
+            </div>
+            <div class="ctrl">
+              <label>Odds</label>
+              <input type="number" id="f-odds" step="0.01" min="1.01" value="2.50" style="width:82px" required />
+            </div>
+            <div class="ctrl">
+              <label>Stake ($)</label>
+              <input type="number" id="f-stake" step="0.5" min="0.5" value="15" style="width:88px" required />
+            </div>
+            <div class="ctrl" style="flex:1;min-width:160px">
+              <label>Notes (optional)</label>
+              <input type="text" id="f-notes" placeholder="Lineup checked, starter back" />
+            </div>
+            <button type="submit" class="btn btn-accent" style="height:33px">Add Bet</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Bet Log</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>League</th>
+                <th>Match</th>
+                <th>Pick</th>
+                <th class="num">Odds</th>
+                <th class="num">Stake</th>
+                <th class="num">EV</th>
+                <th>Status</th>
+                <th class="num">P&amp;L</th>
+                <th class="num">Settle / Delete</th>
+              </tr>
+            </thead>
+            <tbody id="bk-tbody">
+              <tr><td colspan="10" class="loading">No bets logged yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== RESULTS & POST-MORTEM LEARNING TAB ===================== -->
+    <section id="tab-results" class="panel">
+      <div class="auto-bar">
+        <div>
+          <span class="pulse-dot"></span>
+          <strong>Closed-Loop Prediction Tracker &amp; Loss Learning</strong> —
+          <span id="res-sync-status">Loading locked predictions &amp; post-match diagnostics...</span>
+        </div>
+        <button class="btn btn-sm" id="btn-settle-now" style="border-color:rgba(16,185,129,0.5);color:var(--accent)">↻ Check Finished Games Now</button>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl">
+          <label>Tracking Mode</label>
+          <div class="mkt-pills" id="res-mode-pills">
+            <button class="mpill active" data-mode="audit">Recent Completed Audit (80)</button>
+            <button class="mpill" data-mode="live_settled">Live Settled (0)</button>
+            <button class="mpill" data-mode="live_pending">Live Locked Pending (0)</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>Outcome Filter</label>
+          <div class="mkt-pills" id="res-status-pills">
+            <button class="mpill active" data-st="ALL">All</button>
+            <button class="mpill" data-st="won">✓ Won Only</button>
+            <button class="mpill" data-st="lost">✕ Lost (Post-Mortem)</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>Shortlist Cutoff</label>
+          <div class="mkt-pills" id="res-top-pills">
+            <button class="mpill" data-top="2">Best 2</button>
+            <button class="mpill" data-top="5">Best 5</button>
+            <button class="mpill" data-top="10">Best 10</button>
+            <button class="mpill" data-top="15">Best 15</button>
+            <button class="mpill" data-top="20">Best 20</button>
+            <button class="mpill active" data-top="0">All</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="res-kpis"></div>
+
+      <div class="grid-2" id="res-learning-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Shortlist Accuracy &amp; Why Predictions Lost</h2>
+              <div class="card-sub">Win rate across Best 2/5/10/15/20 tiers + root-cause diagnosis of every ✕ LOST game</div>
+            </div>
+          </div>
+          <div id="res-tiers-wrap" style="margin-bottom:16px"></div>
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);font-weight:700;margin-bottom:6px">Loss Root-Cause Breakdown</div>
+          <div id="res-causes-wrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">System Improvement Plan</h2>
+              <div class="card-sub">Automated diagnostics distinguishing uncontrollable football variance from fixable model gaps</div>
+            </div>
+          </div>
+          <div id="res-improve-wrap"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" id="res-list-title">Graded Predictions — ✓ WON &amp; ✕ LOST Post-Mortem Log</h2>
+            <div class="card-sub" id="res-list-sub">Every won prediction is marked ✓ WON; every lost prediction shows the exact root cause &amp; improvement takeaway</div>
+          </div>
+        </div>
+        <div id="res-list"></div>
+      </div>
+    </section>
+
+    <!-- ===================== AI SPECIAL STAKES TAB ===================== -->
+    <section id="tab-specials" class="panel">
+      <div class="auto-bar">
+        <div>
+          <span class="pulse-dot"></span>
+          <strong>AI Daily Special Blended Stakes</strong> —
+          <span id="sp-status">Blending Straight Wins, Double Chance, Over/Under Goals &amp; BTTS under strict anti-loss rules...</span>
+        </div>
+        <button class="btn btn-sm" id="btn-sp-reload" style="border-color:rgba(16,185,129,0.5);color:var(--accent)">↻ Rebuild Slips</button>
+      </div>
+
+      <div class="controls" style="margin-bottom:14px">
+        <div class="ctrl">
+          <label>Special Stakes View</label>
+          <div class="mkt-pills" id="sp-subtab-pills">
+            <button class="mpill active" data-sub="daily">Today's AI Slips</button>
+            <button class="mpill" data-sub="builder">Custom Slip Builder (R1–R6)</button>
+            <button class="mpill" data-sub="history">Tracked Slips History (✓/✕)</button>
+            <button class="mpill" data-sub="alerts">WhatsApp, Telegram &amp; Discord</button>
+          </div>
+        </div>
+        <div class="ctrl" id="sp-win-ctrl">
+          <label>Matchday Window</label>
+          <div class="mkt-pills" id="sp-win-pills">
+            <button class="mpill" data-win="today">Today Only</button>
+            <button class="mpill active" data-win="today_plus">Today &amp; Tomorrow</button>
+            <button class="mpill" data-win="week">All 7 Days</button>
+          </div>
+        </div>
+        <div class="ctrl">
+          <label>Bankroll ($)</label>
+          <input type="number" id="sp-bankroll" value="1000" min="10" step="10" style="width:110px">
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 1: TODAY'S AI SLIPS -->
+      <div class="sp-subpanel active" id="sp-sub-daily">
+        <div id="sp-fallback-banner" class="banner" style="display:none"></div>
+        <div class="kpi-grid" id="sp-kpis"></div>
+
+        <div class="slip-grid" id="sp-slips-grid">
+          <div class="loading">Building rule-governed daily special stakes...</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Strict Anti-Loss Rules Enforced (R1–R6)</h2>
+                <div class="card-sub">Every leg must clear these quantitative guardrails before entering any daily slip</div>
+              </div>
+            </div>
+            <div id="sp-rules-wrap"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Traps Auto-Blocked Today</h2>
+                <div class="card-sub">Tempting favorites rejected from Straight Win by Draw-Trap, H2H Bogey, or Cold-Form filters</div>
+              </div>
+            </div>
+            <div id="sp-traps-wrap"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 2: INTERACTIVE CUSTOM SLIP BUILDER -->
+      <div class="sp-subpanel" id="sp-sub-builder">
+        <div class="builder-layout">
+          <div>
+            <div class="card" style="margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div>
+                  <h2 class="card-title" style="margin:0">Pick Legs Across 27 Leagues</h2>
+                  <div class="card-sub">Green bar = Clears R1–R4 · Amber = Caution · Red = Draw-Trap / Bogey / Cold Form</div>
+                </div>
+                <input type="text" id="b-search" placeholder="Filter team or league..." style="width:190px">
+              </div>
+            </div>
+            <div id="b-catalog"><div class="loading">Loading match markets...</div></div>
+          </div>
+
+          <div class="card" style="position:sticky;top:14px">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Live Ticket &amp; R1–R6 Audit</h2>
+                <div class="card-sub">Real-time anti-loss guardrail check before you stake</div>
+              </div>
+              <span class="verdict-pill v-STRICT" id="b-verdict">EMPTY</span>
+            </div>
+
+            <div class="slip-metrics" id="b-metrics">
+              <div class="pm-tile"><div class="k">Safety</div><div class="v" id="b-score">—</div></div>
+              <div class="pm-tile"><div class="k">Hit Prob</div><div class="v" style="color:var(--accent)" id="b-prob">—</div></div>
+              <div class="pm-tile"><div class="k">Comb. Odds</div><div class="v" id="b-odds">1.00x</div></div>
+              <div class="pm-tile"><div class="k">Rec. Stake</div><div class="v" style="color:var(--blue)" id="b-rec-stake">$0.00</div></div>
+            </div>
+
+            <div id="b-slip-warns" style="margin:10px 0"></div>
+            <div id="b-legs-wrap" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
+              <div style="color:var(--muted);font-size:12px;text-align:center;padding:18px;border:1px dashed var(--border);border-radius:10px">
+                Click any market button on the left to build your custom blended ticket.
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-bottom:10px">
+              <div>
+                <label style="font-size:10.5px;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:3px">Slip Name</label>
+                <input type="text" id="b-title" value="My Custom Special" style="width:100%">
+              </div>
+              <div>
+                <label style="font-size:10.5px;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:3px">Stake ($)</label>
+                <input type="number" id="b-stake" value="15" min="1" step="1" style="width:100%">
+              </div>
+            </div>
+
+            <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);margin-bottom:12px;cursor:pointer">
+              <input type="checkbox" id="b-also-bk" checked> Also log slip in Bankroll Tracker
+            </label>
+
+            <div style="display:flex;gap:8px">
+              <button class="btn" id="b-save-btn" style="flex:1;background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.55);color:#34d399;font-weight:700">Save &amp; Auto-Track Slip</button>
+              <button class="btn" id="b-clear-btn">Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 3: AUTO-TRACKED & GRADED SLIPS HISTORY (SUPABASE) -->
+      <div class="sp-subpanel" id="sp-sub-history">
+        <div class="auto-bar" style="margin-bottom:14px">
+          <div>
+            <strong>Supabase Auto-Tracked Special Slips</strong> —
+            <span id="sph-status">Auto-locks today's AI slips &amp; your custom slips before kick-off and grades every leg (✓/✕) after full-time.</span>
+          </div>
+          <button class="btn btn-sm" id="btn-sph-settle" style="border-color:rgba(16,185,129,0.5);color:var(--accent)">↻ Grade Finished Legs Now</button>
+        </div>
+
+        <div class="kpi-grid" id="sph-kpis"></div>
+
+        <div class="grid-2" style="margin-bottom:16px">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Performance by Slip Tier</h2>
+                <div class="card-sub">Hit rate &amp; P&amp;L across Banker Safe, Balanced, Smart Value &amp; Custom Slips</div>
+              </div>
+            </div>
+            <div id="sph-tiers"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Win Rate by Market Leg Type</h2>
+                <div class="card-sub">Which individual leg markets win most consistently across your slips</div>
+              </div>
+            </div>
+            <div id="sph-markets"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Locked &amp; Graded Slips Ledger (Leg-by-Leg)</h2>
+              <div class="card-sub">Synced live to Supabase · Each leg settles automatically via ESPN &amp; football-data.co.uk</div>
+            </div>
+          </div>
+          <div id="sph-list"><div class="loading">Loading tracked slips from Supabase...</div></div>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 4: WHATSAPP CHANNEL, TELEGRAM & DISCORD ALERTS -->
+      <div class="sp-subpanel" id="sp-sub-alerts">
+        <div class="card" style="margin-bottom:16px;border-color:rgba(37,211,102,0.4)">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" style="color:#4ade80">WhatsApp Channel Link &amp; 1-Tap Poster</h2>
+              <div class="card-sub">Save your WhatsApp Channel URL in Supabase and post WhatsApp-formatted (*bold*) daily picks in 1 click</div>
+            </div>
+            <a id="wa-open-link" href="#" target="_blank" rel="noopener" class="btn btn-sm" style="display:none;background:rgba(37,211,102,0.16);border-color:rgba(37,211,102,0.55);color:#4ade80;text-decoration:none;font-weight:700">Open Channel ↗</a>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:end;margin-bottom:12px">
+            <div>
+              <label style="font-size:10.5px;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:4px">Channel Name</label>
+              <input type="text" id="wa-name-in" placeholder="Edge Football Daily Picks" style="width:100%">
+            </div>
+            <div>
+              <label style="font-size:10.5px;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:4px">WhatsApp Channel Link</label>
+              <input type="url" id="wa-url-in" placeholder="https://whatsapp.com/channel/0029Va..." style="width:100%">
+            </div>
+            <button class="btn" id="btn-wa-save" style="background:rgba(37,211,102,0.18);border-color:rgba(37,211,102,0.55);color:#4ade80;font-weight:700">Save Link to Supabase</button>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button class="btn" id="btn-wa-copy-open" style="background:rgba(37,211,102,0.22);border-color:rgba(37,211,102,0.65);color:#fff;font-weight:700">1-Tap Copy Picks &amp; Open Channel ↗</button>
+            <button class="btn" id="btn-wa-share" style="border-color:rgba(37,211,102,0.45);color:#4ade80">Share via WhatsApp (wa.me)</button>
+            <button class="btn" id="btn-wa-copy-only">Copy WhatsApp Text</button>
+            <span id="wa-saved-note" style="font-size:11.5px;color:var(--muted);margin-left:4px"></span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Auto-Push Channels (Telegram &amp; Discord)</h2>
+                <div class="card-sub">Optional hands-free morning pushes straight to Telegram or Discord</div>
+              </div>
+            </div>
+
+            <div id="al-status-badges" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+              <button class="btn" id="btn-al-send-all" style="background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.55);color:#34d399;font-weight:700">Send to Telegram / Discord Now</button>
+              <button class="btn" id="btn-al-copy">Copy Plain Text</button>
+              <button class="btn" id="btn-al-refresh">↻ Refresh Preview</button>
+            </div>
+
+            <div style="font-size:12px;color:var(--muted);line-height:1.55;background:rgba(15,23,42,0.55);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px">
+              <strong style="color:#fff">60-Second Free Setup (in your <code>.env</code> file):</strong><br>
+              • <strong>Telegram:</strong> Message <code>@BotFather</code> → <code>/newbot</code> to get <code>TELEGRAM_BOT_TOKEN</code>, then message <code>@userinfobot</code> to get your <code>TELEGRAM_CHAT_ID</code>.<br>
+              • <strong>Discord:</strong> Channel Settings → Integrations → Webhooks → Copy URL into <code>DISCORD_WEBHOOK_URL</code>.<br>
+              • <strong>Auto-Schedule:</strong> Set <code>ALERT_DAILY_HOUR_UTC=8</code> (sends once every morning automatically, synced via Supabase so it never duplicates).
+            </div>
+
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);font-weight:700;margin-bottom:6px">Recent Alert Delivery Log</div>
+            <div id="al-history"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Live Daily Digest Preview</h2>
+                <div class="card-sub">Switch between WhatsApp *Bold* formatting and Plain Telegram/Discord format</div>
+              </div>
+              <div class="mkt-pills" id="al-fmt-pills">
+                <button class="mpill active" data-fmt="whatsapp">WhatsApp</button>
+                <button class="mpill" data-fmt="plain">Plain</button>
+              </div>
+            </div>
+            <pre class="alert-pre" id="al-preview">Loading preview...</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Match Intelligence Slide-Over Drawer -->
+  <div class="drawer-backdrop" id="brief-backdrop"></div>
+  <aside class="drawer" id="brief-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          <span class="lg-badge" id="br-league">—</span>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--muted)" id="br-date">—</span>
+        </div>
+        <h2 style="margin:0;font-size:17px;font-weight:800" id="br-title">Match Brief</h2>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px" id="br-sub"></div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm" id="br-refresh" title="Force fresh fetch from FotMob &amp; Google News">↻ Refresh</button>
+        <button class="btn btn-sm" id="br-close">✕</button>
+      </div>
+    </div>
+    <div class="drawer-body" id="br-body">
+      <div class="loading">Select a fixture to load injuries, lineups, form &amp; team news...</div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      overview: null,
+      backtest: null,
+      tracker: null,
+      specials: null,
+      spWindow: "today_plus",
+      selectedLeague: "ALL",
+      predLeague: "ALL",
+      predDay: "today_plus",
+      predTop: 10,
+      resMode: "audit",
+      resStatus: "ALL",
+      resTop: 0,
+      upcomingMarket: "1x2",
+      backtestMarket: "1x2",
+      ratingsLeague: "E0",
+      charts: {},
+      briefCache: {},
+      activeBriefFx: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const fmtPct = (x, d = 0) => `${(x * 100).toFixed(d)}%`;
+    const fmtSignedPct = (x, d = 1) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(d)}%`;
+    const fmtMoney = (x) => `${x < 0 ? "-" : ""}$${Math.abs(x).toFixed(2)}`;
+    const fmtLine = (x) => (x > 0 ? `+${Number(x).toFixed(2).replace(/\.00$/, ".0")}` : Number(x).toFixed(2).replace(/\.00$/, ".0"));
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    const _MONO_COLORS = ["#0ea5e9", "#10b981", "#6366f1", "#f59e0b", "#ec4899", "#14b8a6", "#f43f5e", "#8b5cf6"];
+    function _teamMonogramHtml(name, size = 20) {
+      const clean = String(name || "?").trim();
+      const parts = clean.split(/\s+/).filter(Boolean);
+      const initials = parts.length >= 2
+        ? (parts[0][0] + parts[1][0]).toUpperCase()
+        : clean.slice(0, 2).toUpperCase();
+      let h = 0;
+      for (let i = 0; i < clean.length; i++) h = (h * 31 + clean.charCodeAt(i)) | 0;
+      const bg = _MONO_COLORS[Math.abs(h) % _MONO_COLORS.length];
+      const fs = Math.max(8, Math.round(size * 0.44));
+      return `<span class="team-monogram" style="width:${size}px;height:${size}px;font-size:${fs}px;background:${bg}">${esc(initials)}</span>`;
+    }
+
+    function resolveTeamLogo(name, league, directUrl) {
+      if (directUrl) return directUrl;
+      const map = state.overview?.team_logos;
+      if (!map || !name) return "";
+      if (league && map.by_league?.[league]?.[name]) return map.by_league[league][name];
+      if (map.by_name?.[name]) return map.by_name[name];
+      return "";
+    }
+
+    function teamLogoHtml(name, league, size = 20, directUrl = "") {
+      const url = resolveTeamLogo(name, league, directUrl);
+      const fallback = _teamMonogramHtml(name, size);
+      if (!url) return `<span class="team-logo-wrap" style="width:${size}px;height:${size}px">${fallback}</span>`;
+      return `<span class="team-logo-wrap" style="width:${size}px;height:${size}px">`
+        + `<img class="team-logo" src="${esc(url)}" alt="${esc(name)}" width="${size}" height="${size}" loading="lazy" decoding="async" `
+        + `onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'">`
+        + fallback.replace('style="', 'style="display:none;')
+        + `</span>`;
+    }
+
+    function matchTeamsHtml(home, away, league, size = 20, homeLogo = "", awayLogo = "", centerHtml = `<span class="vs-sep">v</span>`) {
+      return `<span class="team-inline">${teamLogoHtml(home, league, size, homeLogo)}<span>${esc(home)}</span></span>`
+        + ` ${centerHtml} `
+        + `<span class="team-inline">${teamLogoHtml(away, league, size, awayLogo)}<span>${esc(away)}</span></span>`;
+    }
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    // Tab switching
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        $(`tab-${btn.dataset.tab}`).classList.add("active");
+        if (btn.dataset.tab === "specials") loadSpecials();
+        if (btn.dataset.tab === "results" && !state.tracker) loadTracker();
+        if (btn.dataset.tab === "backtest" && !state.backtest) loadBacktest();
+        if (btn.dataset.tab === "ratings" && state.overview) renderRatings();
+        if (btn.dataset.tab === "bankroll" && state.overview) renderBankroll(state.overview.bankroll);
+      });
+    });
+
+    async function loadOverview() {
+      try {
+        const res = await fetch("/api/overview");
+        if (res.status === 503) {
+          $("meta-status").textContent = "Warming up 27-league models...";
+          $("pred-auto-status").textContent = "Server is warming up 27-league xG models & live odds — auto-retrying in 3s...";
+          setTimeout(loadOverview, 3000);
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        state.overview = data;
+        $("meta-status").textContent = `${data.history_matches.toLocaleString()} matches · ${data.xg_coverage}% xG · ${data.loaded_at}`;
+        $("ctrl-bankroll").value = data.bankroll.current_bankroll;
+        $("f-date").value = new Date().toISOString().slice(0, 10);
+        buildLeaguePills();
+        renderPredictions();
+        renderUpcoming();
+        renderBankroll(data.bankroll);
+      } catch (err) {
+        $("meta-status").textContent = "Reconnecting...";
+        $("pred-auto-status").textContent = `Connecting to prediction server (${err.message}) — retrying in 3s...`;
+        setTimeout(loadOverview, 3000);
+      }
+    }
+
+    function buildLeaguePills() {
+      const leagues = state.overview.leagues;
+      const groups = [
+        { label: "Top-5 European 1st Divisions (5)", codes: ["E0", "SP1", "D1", "I1", "F1"] },
+        { label: "European 1st Divisions (16)", codes: ["N1", "P1", "B1", "T1", "SC0", "G1", "AUT", "DNK", "SWZ", "SWE", "NOR", "POL", "ROU", "FIN", "IRL", "RUS"] },
+        { label: "European 2nd Divisions (6)", codes: ["E1", "D2", "SP2", "I2", "F2", "SC1"] },
+      ];
+      const fillSelect = (el, includeAll, curVal) => {
+        if (!el) return;
+        let html = includeAll ? `<option value="ALL">All ${Object.keys(leagues).length} Leagues</option>` : "";
+        groups.forEach((g) => {
+          const valid = g.codes.filter((c) => leagues[c]);
+          if (!valid.length) return;
+          html += `<optgroup label="${g.label}">${valid.map((c) => `<option value="${c}">${esc(leagues[c])} (${c})</option>`).join("")}</optgroup>`;
+        });
+        el.innerHTML = html;
+        el.value = curVal;
+      };
+
+      fillSelect($("pred-league-select"), true, state.predLeague);
+      fillSelect($("up-league-select"), true, state.selectedLeague);
+      fillSelect($("ratings-league-select"), false, state.ratingsLeague);
+      fillSelect($("f-league"), false, $("f-league")?.value || "E0");
+    }
+
+    $("pred-league-select").addEventListener("change", (e) => {
+      state.predLeague = e.target.value;
+      renderPredictions();
+    });
+    $("up-league-select").addEventListener("change", (e) => {
+      state.selectedLeague = e.target.value;
+      renderUpcoming();
+    });
+    $("ratings-league-select").addEventListener("change", (e) => {
+      state.ratingsLeague = e.target.value;
+      renderRatings();
+    });
+
+    // ===================== TODAY'S AUTOMATED PREDICTIONS =====================
+    function renderPredictions() {
+      const ov = state.overview;
+      const pack = ov?.predictions;
+      if (!pack) return;
+
+      const lgCount = Object.keys(ov.leagues || {}).length;
+      $("pred-auto-status").textContent =
+        `Last run ${pack.generated_at} · Auto-updates every ${ov.auto_refresh_min || 30}m (next ~${ov.next_auto_run || "soon"}) · ${lgCount} leagues · ${pack.today_count} today, ${pack.tomorrow_count} tomorrow, ${pack.count} next 7 days`;
+
+      // Update day-pill labels with live counts
+      const dPills = document.querySelectorAll("#pred-day-pills .mpill");
+      dPills.forEach((b) => {
+        if (b.dataset.day === "today_plus") b.textContent = `Today & Tomorrow (${pack.today_count + pack.tomorrow_count})`;
+        if (b.dataset.day === "today") b.textContent = `Today (${pack.today_count})`;
+        if (b.dataset.day === "week") b.textContent = `All 7 Days (${pack.count})`;
+      });
+
+      const confFilter = $("pred-conf").value;
+      const filtered = (pack.predictions || []).filter((p) => {
+        if (state.predLeague !== "ALL" && p.league !== state.predLeague) return false;
+        if (state.predDay === "today" && p.day_bucket !== "today") return false;
+        if (state.predDay === "today_plus" && p.day_bucket !== "today" && p.day_bucket !== "tomorrow") return false;
+        if (confFilter === "HIGH" && p.confidence !== "HIGH") return false;
+        if (confFilter === "HIGH_MED" && p.confidence === "TOSS-UP") return false;
+        return true;
+      });
+      // Always sorted highest rank_score -> lowest; slice cleanly to Top 2 / 5 / 10 / 15 / 20
+      const list = state.predTop > 0 ? filtered.slice(0, state.predTop) : filtered;
+
+      const highCnt = list.filter((p) => p.confidence === "HIGH").length;
+      const oddsCnt = list.filter((p) => p.has_odds).length;
+      const avgProb = list.length ? list.reduce((s, p) => s + p.primary_prob, 0) / list.length : 0;
+      const shortlistNote = state.predTop > 0 ? `Top ${state.predTop} of ${filtered.length} matching fixtures` : `All ${filtered.length} matching fixtures`;
+
+      $("pred-kpis").innerHTML = `
+        <div class="kpi"><div class="label">Shortlist Shown</div><div class="val">${list.length}</div><div class="note">${shortlistNote}</div></div>
+        <div class="kpi"><div class="label">High Conviction</div><div class="val pos">${highCnt}</div><div class="note">Strongest xG + Elo + market consensus</div></div>
+        <div class="kpi"><div class="label">Avg Pick Probability</div><div class="val" style="color:var(--blue)">${list.length ? fmtPct(avgProb, 1) : "—"}</div><div class="note">Calibrated hit probability on shortlist</div></div>
+        <div class="kpi"><div class="label">Live Odds Blended</div><div class="val">${oddsCnt} / ${list.length}</div><div class="note">30/70 Model-Market consensus active</div></div>
+      `;
+
+      const grid = $("pred-grid");
+      if (!list.length) {
+        grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:36px">No fixtures match this filter. Try switching to <strong>Today &amp; Tomorrow</strong> or <strong>All 7 Days</strong>.</div>`;
+        return;
+      }
+
+      state.renderedPreds = list;
+      grid.innerHTML = list.map((p, idx) => {
+        const rankNum = idx + 1;
+        const dayLbl = p.day_bucket === "today" ? "TODAY" : p.day_bucket === "tomorrow" ? "TOMORROW" : p.date;
+        const dayCls = `day-${p.day_bucket}`;
+        const luBadge = p.lineup_status === "confirmed" || p.lineup_status === "standard"
+          ? `<span class="status-badge st-won">CONFIRMED XI</span>`
+          : p.lineup_status === "predicted"
+            ? `<span class="status-badge" style="background:rgba(245,158,11,0.16);color:var(--amber)">PREDICTED XI</span>`
+            : `<span class="status-badge st-void">LIVE ODDS</span>`;
+
+        const dxH = p.exp_goals_adj[0] - p.exp_goals_raw[0];
+        const dxA = p.exp_goals_adj[1] - p.exp_goals_raw[1];
+        const shifted = Math.abs(dxH) >= 0.02 || Math.abs(dxA) >= 0.02;
+        const xgSub = shifted
+          ? `raw ${p.exp_goals_raw[0].toFixed(2)}–${p.exp_goals_raw[1].toFixed(2)}`
+          : `clean squad`;
+
+        const reasonTagClass = (tag) => {
+          const t = String(tag || "").toLowerCase();
+          if (t.includes("inj")) return "rtag rtag-inj";
+          if (t.includes("xg")) return "rtag rtag-xg";
+          if (t.includes("head")) return "rtag rtag-h2h";
+          if (t.includes("form") || t.includes("rest")) return "rtag rtag-form";
+          if (t.includes("market")) return "rtag rtag-mkt";
+          return "rtag";
+        };
+
+        const oddsInfo = p.odds_1x2 ? `Odds ${p.odds_1x2[0].toFixed(2)} / ${p.odds_1x2[1].toFixed(2)} / ${p.odds_1x2[2].toFixed(2)}` : "";
+        const valTag = p.best_value
+          ? `<span class="val-badge" style="font-size:11px">Value: ${esc(p.best_value.pick)} @ ${p.best_value.odds.toFixed(2)} (${fmtSignedPct(p.best_value.ev, 0)})</span>`
+          : `<span style="font-size:11px;color:var(--dim);font-family:var(--mono)">${oddsInfo || "Calibrated xG Model"}</span>`;
+
+        return `
+          <article class="pred-card ${p.day_bucket === "today" ? "is-today" : ""}">
+            <div class="pred-top">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="rank-pill ${rankNum <= 5 ? "top-tier" : ""}">#${rankNum} · ${p.rank_score ?? "—"}</span>
+                <span class="day-tag ${dayCls}">${esc(dayLbl)}</span>
+                <span class="lg-badge">${esc(p.league)}</span>
+                <span style="font-family:var(--mono);font-size:11.5px;color:var(--muted)">${esc(p.kickoff_utc.slice(11))} UTC</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                ${p.has_odds || p.lineup_status !== "early" ? luBadge : `<span class="status-badge st-void">EARLY</span>`}
+                <span class="conf-badge conf-${esc(p.confidence)}">${esc(p.confidence)}</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="pred-match match-crest-row">${matchTeamsHtml(p.home, p.away, p.league, 24, p.home_logo, p.away_logo)}</div>
+              <div class="match-meta">${esc(p.league_name)}${p.stadium ? ` · ${esc(p.stadium)}` : ""} · xG-Elo ${p.elo[0]} vs ${p.elo[1]}</div>
+            </div>
+
+            <div class="pred-call-box">
+              <div>
+                <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--accent);font-weight:700">System Prediction</div>
+                <div class="pred-call-main">${esc(p.primary_pick)}</div>
+                <div class="pred-call-sub">Totals: ${esc(p.goals_pick)} (${fmtPct(p.goals_prob)}) · Fair AH ${esc(p.home)} ${fmtLine(p.fair_ah)}</div>
+              </div>
+              <div>
+                <div class="pred-call-prob">${fmtPct(p.primary_prob)}</div>
+                <div style="font-size:10px;color:var(--dim);text-align:right;font-family:var(--mono)">probability</div>
+              </div>
+            </div>
+
+            <div class="bar-row">
+              <span class="bar-lbl">1X2</span>
+              <div class="bar">
+                <div class="seg-h" style="width:${p.probs_1x2[0]*100}%"></div>
+                <div class="seg-d" style="width:${p.probs_1x2[1]*100}%"></div>
+                <div class="seg-a" style="width:${p.probs_1x2[2]*100}%"></div>
+              </div>
+              <span class="bar-nums" style="width:96px">${fmtPct(p.probs_1x2[0])} / ${fmtPct(p.probs_1x2[1])} / ${fmtPct(p.probs_1x2[2])}</span>
+            </div>
+
+            <div class="pred-metrics">
+              <div class="pm-tile">
+                <div class="k">Adj. xG (${xgSub})</div>
+                <div class="v">${p.exp_goals_adj[0].toFixed(2)} – ${p.exp_goals_adj[1].toFixed(2)}</div>
+              </div>
+              <div class="pm-tile">
+                <div class="k">Over / Under 2.5</div>
+                <div class="v">${fmtPct(p.probs_ou25[0])} / ${fmtPct(p.probs_ou25[1])}</div>
+              </div>
+              <div class="pm-tile">
+                <div class="k">BTTS Yes · Out</div>
+                <div class="v">${fmtPct(p.prob_btts)} · ${p.home_unav}v${p.away_unav}</div>
+              </div>
+            </div>
+
+            <div class="score-chips">
+              <span style="font-size:11px;color:var(--dim);font-weight:600;margin-right:2px">Top Scores:</span>
+              ${p.scorelines.slice(0, 4).map((s) => `<span class="schip">${esc(s.score)}<span>${fmtPct(s.prob)}</span></span>`).join("")}
+            </div>
+
+            <div class="reasons-box">
+              <div class="reasons-title">Why the System Predicted This</div>
+              ${(p.reasons || []).map((r) => `
+                <div class="reason-row">
+                  <span class="${reasonTagClass(r.tag)}">${esc(r.tag)}</span>
+                  <span style="color:var(--text)">${esc(r.text)}</span>
+                </div>
+              `).join("")}
+            </div>
+
+            <div class="pred-foot">
+              ${valTag}
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-sm btn-brief" onclick="openPredBrief(${idx})">Full Brief &amp; XI</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    window.openPredBrief = (idx) => {
+      const p = state.renderedPreds?.[idx];
+      if (!p) return;
+      // Construct compatible fixture object for the live Brief drawer
+      const fx = {
+        id: p.id,
+        date: p.date,
+        league: p.league,
+        league_name: p.league_name,
+        home: p.home,
+        away: p.away,
+        home_logo: p.home_logo,
+        away_logo: p.away_logo,
+        model: p.probs_1x2,
+        ou25: { model: p.probs_ou25 },
+        ah: { line: p.fair_ah, model: [0.5, 0.5] },
+        exp_goals: p.exp_goals_adj,
+        elo: p.elo,
+      };
+      openBriefObj(fx, false);
+    };
+
+    document.querySelectorAll("#pred-top-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#pred-top-pills .mpill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.predTop = Number(btn.dataset.top);
+        renderPredictions();
+      });
+    });
+
+    document.querySelectorAll("#pred-day-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#pred-day-pills .mpill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.predDay = btn.dataset.day;
+        renderPredictions();
+      });
+    });
+    $("pred-conf").addEventListener("change", renderPredictions);
+
+    $("btn-pred-refresh").addEventListener("click", async () => {
+      const b = $("btn-pred-refresh");
+      b.textContent = "Running...";
+      b.disabled = true;
+      try {
+        const res = await fetch("/api/predictions/refresh", { method: "POST" });
+        if (res.ok) {
+          const data = await res.json();
+          state.overview.predictions = data;
+          state.overview.next_auto_run = data.next_auto_run;
+          renderPredictions();
+          showToast(`Predictions updated (${data.count} fixtures, ${data.today_count} today)`);
+        }
+      } finally {
+        b.textContent = "↻ Run Now";
+        b.disabled = false;
+      }
+    });
+
+    // Silent client-side sync every 5 min so browser automatically picks up scheduled server runs
+    setInterval(async () => {
+      try {
+        const res = await fetch("/api/predictions");
+        if (res.ok && state.overview) {
+          const data = await res.json();
+          if (data.generated_at !== state.overview.predictions?.generated_at) {
+            state.overview.predictions = data;
+            state.overview.next_auto_run = data.next_auto_run;
+            renderPredictions();
+          }
+        }
+      } catch (_) {}
+    }, 5 * 60 * 1000);
+
+    function evaluateFixture(fx, market) {
+      const oddsMode = $("ctrl-odds").value;
+      const minEdge = Number($("ctrl-edge").value) / 100;
+      const blend = Number($("ctrl-blend").value) / 100;
+      const maxOdds = Number($("ctrl-maxodds").value) || 999;
+      const bankroll = Number($("ctrl-bankroll").value) || 1000;
+
+      if (market === "ou25") {
+        const blk = fx.ou25;
+        if (!blk) return null;
+        const odds = oddsMode === "max" ? blk.odds_max : blk.odds_open;
+        const mkt = oddsMode === "max" ? blk.market_max : blk.market_open;
+        const prob = blk.model.map((m, i) => (1 - blend) * m + blend * mkt[i]);
+        const evs = prob.map((p, i) => p * odds[i] - 1);
+        const bestK = evs[1] > evs[0] ? 1 : 0;
+        const isValue = evs[bestK] > minEdge && odds[bestK] <= maxOdds;
+        let stake = 0;
+        if (isValue) {
+          const kelly = 0.25 * (prob[bestK] * odds[bestK] - 1) / (odds[bestK] - 1);
+          stake = bankroll * Math.min(Math.max(kelly, 0), 0.02);
+        }
+        return { odds, mkt, prob, evs, bestK, isValue, stake, labels: ["O2.5", "U2.5"], line: 2.5 };
+      }
+
+      if (market === "ah") {
+        const blk = fx.ah;
+        if (!blk) return null;
+        const odds = oddsMode === "max" ? blk.odds_max : blk.odds_open;
+        const mkt = oddsMode === "max" ? blk.market_max : blk.market_open;
+        const risk = blk.risk ?? 1.0;
+        const prob = blk.model.map((m, i) => (1 - blend) * m + blend * mkt[i]);
+        const evs = prob.map((p, i) => risk * (p * odds[i] - 1));
+        const bestK = evs[1] > evs[0] ? 1 : 0;
+        const isValue = evs[bestK] > minEdge && odds[bestK] <= maxOdds;
+        let stake = 0;
+        if (isValue) {
+          const kelly = 0.25 * risk * (prob[bestK] * odds[bestK] - 1) / (odds[bestK] - 1);
+          stake = bankroll * Math.min(Math.max(kelly, 0), 0.02);
+        }
+        const pickLine = bestK === 0 ? blk.line : -blk.line;
+        return { odds, mkt, prob, evs, bestK, isValue, stake, labels: ["AH-H", "AH-A"], line: blk.line, pickLine, risk };
+      }
+
+      // Default: 1X2
+      const odds = oddsMode === "max" ? fx.odds_max : fx.odds_open;
+      const mkt = oddsMode === "max" ? fx.market_max : fx.market_open;
+      const prob = fx.model.map((m, i) => (1 - blend) * m + blend * mkt[i]);
+      const evs = prob.map((p, i) => p * odds[i] - 1);
+      let bestK = 0;
+      if (evs[1] > evs[bestK]) bestK = 1;
+      if (evs[2] > evs[bestK]) bestK = 2;
+      const isValue = evs[bestK] > minEdge && odds[bestK] <= maxOdds;
+      let stake = 0;
+      if (isValue) {
+        const kelly = 0.25 * (prob[bestK] * odds[bestK] - 1) / (odds[bestK] - 1);
+        stake = bankroll * Math.min(Math.max(kelly, 0), 0.02);
+      }
+      return { odds, mkt, prob, evs, bestK, isValue, stake, labels: ["H", "D", "A"], line: null };
+    }
+
+    function renderUpcoming() {
+      if (!state.overview) return;
+      const mkt = state.upcomingMarket;
+      const valOnly = $("ctrl-valonly").checked;
+      const bankroll = Number($("ctrl-bankroll").value) || 1000;
+
+      // Update dynamic headers per active market
+      if (mkt === "1x2") {
+        $("up-table-title").textContent = "Upcoming Fixtures — 1X2 Match Result Probabilities";
+        $("up-table-sub").textContent = "Green = Home · Slate = Draw · Blue = Away · Stake = Quarter-Kelly capped at 2% bankroll";
+        $("th-prob").textContent = "Model vs Market (H / D / A)";
+        $("th-odds").textContent = "Odds (H / D / A)";
+      } else if (mkt === "ou25") {
+        $("up-table-title").textContent = "Upcoming Fixtures — Over / Under 2.5 Goals Probabilities";
+        $("up-table-sub").textContent = "Green = Over 2.5 · Blue = Under 2.5 · Calibrated Dixon-Coles + npxG + Shots";
+        $("th-prob").textContent = "Model vs Market (Over / Under)";
+        $("th-odds").textContent = "Odds (O2.5 / U2.5)";
+      } else {
+        $("up-table-title").textContent = "Upcoming Fixtures — Asian Handicap Probabilities";
+        $("up-table-sub").textContent = "Green = Home AH · Blue = Away AH · Exact quarter-ball push & half-settlement EV / Kelly";
+        $("th-prob").textContent = "Model vs Market (Home / Away AH)";
+        $("th-odds").textContent = "Line & Odds (H / A)";
+      }
+
+      const rows = state.overview.fixtures
+        .filter((fx) => state.selectedLeague === "ALL" || fx.league === state.selectedLeague)
+        .map((fx) => ({ fx, ev: evaluateFixture(fx, mkt) }))
+        .filter((x) => x.ev !== null && (!valOnly || x.ev.isValue));
+
+      const flagged = rows.filter((x) => x.ev.isValue);
+      const totalStake = flagged.reduce((s, x) => s + x.ev.stake, 0);
+      const avgEv = flagged.length ? flagged.reduce((s, x) => s + x.ev.evs[x.ev.bestK], 0) / flagged.length : 0;
+
+      $("upcoming-kpis").innerHTML = `
+        <div class="kpi"><div class="label">Fixtures Shown</div><div class="val">${rows.length}</div><div class="note">${mkt === "1x2" ? "1X2 Result" : mkt === "ou25" ? "Over / Under 2.5" : "Asian Handicap"} · ${state.selectedLeague === "ALL" ? "all 5 leagues" : state.overview.leagues[state.selectedLeague]}</div></div>
+        <div class="kpi"><div class="label">Value Flags</div><div class="val pos">${flagged.length}</div><div class="note">Edge &gt; ${$("ctrl-edge").value}% &amp; odds ≤ ${$("ctrl-maxodds").value}</div></div>
+        <div class="kpi"><div class="label">Avg Flagged EV</div><div class="val ${avgEv > 0 ? "pos" : ""}">${flagged.length ? fmtSignedPct(avgEv, 1) : "—"}</div><div class="note">Model edge vs selected odds</div></div>
+        <div class="kpi"><div class="label">Total Quarter-Kelly</div><div class="val">${fmtMoney(totalStake)}</div><div class="note">${((totalStake / bankroll) * 100).toFixed(1)}% of $${bankroll.toFixed(0)} bankroll</div></div>
+      `;
+
+      const tb = $("upcoming-tbody");
+      if (!rows.length) {
+        tb.innerHTML = `<tr><td colspan="8" class="loading">No fixtures match the current filter criteria.</td></tr>`;
+        return;
+      }
+
+      state.renderedRows = rows;
+      tb.innerHTML = rows.map(({ fx, ev }, idx) => {
+        const k = ev.bestK;
+        const pickLbl = mkt === "ah" ? `${ev.labels[k]} ${fmtLine(ev.pickLine)}` : ev.labels[k];
+        const valCell = ev.isValue
+          ? `<span class="val-badge">${pickLbl} @ ${ev.odds[k].toFixed(2)} · EV ${fmtSignedPct(ev.evs[k], 0)}</span>`
+          : `<span class="val-none">No edge (${pickLbl} ${fmtSignedPct(ev.evs[k], 0)})</span>`;
+        const stakeCell = ev.isValue ? fmtMoney(ev.stake) : "—";
+
+        const probBars = mkt === "1x2"
+          ? `
+            <div class="bar-row">
+              <span class="bar-lbl">MOD</span>
+              <div class="bar">
+                <div class="seg-h" style="width:${ev.prob[0]*100}%"></div>
+                <div class="seg-d" style="width:${ev.prob[1]*100}%"></div>
+                <div class="seg-a" style="width:${ev.prob[2]*100}%"></div>
+              </div>
+              <span class="bar-nums">${fmtPct(ev.prob[0])}/${fmtPct(ev.prob[1])}/${fmtPct(ev.prob[2])}</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-lbl">MKT</span>
+              <div class="bar">
+                <div class="seg-h" style="width:${ev.mkt[0]*100}%"></div>
+                <div class="seg-d" style="width:${ev.mkt[1]*100}%"></div>
+                <div class="seg-a" style="width:${ev.mkt[2]*100}%"></div>
+              </div>
+              <span class="bar-nums">${fmtPct(ev.mkt[0])}/${fmtPct(ev.mkt[1])}/${fmtPct(ev.mkt[2])}</span>
+            </div>`
+          : `
+            <div class="bar-row">
+              <span class="bar-lbl">MOD</span>
+              <div class="bar">
+                <div class="seg-h" style="width:${ev.prob[0]*100}%"></div>
+                <div class="seg-a" style="width:${ev.prob[1]*100}%"></div>
+              </div>
+              <span class="bar-nums">${fmtPct(ev.prob[0])} / ${fmtPct(ev.prob[1])}</span>
+            </div>
+            <div class="bar-row">
+              <span class="bar-lbl">MKT</span>
+              <div class="bar">
+                <div class="seg-h" style="width:${ev.mkt[0]*100}%"></div>
+                <div class="seg-a" style="width:${ev.mkt[1]*100}%"></div>
+              </div>
+              <span class="bar-nums">${fmtPct(ev.mkt[0])} / ${fmtPct(ev.mkt[1])}</span>
+            </div>`;
+
+        const oddsCell = mkt === "1x2"
+          ? `${ev.odds[0].toFixed(2)} / ${ev.odds[1].toFixed(2)} / ${ev.odds[2].toFixed(2)}`
+          : mkt === "ou25"
+            ? `${ev.odds[0].toFixed(2)} / ${ev.odds[1].toFixed(2)}`
+            : `<span class="line-badge">${fmtLine(ev.line)}</span>${ev.odds[0].toFixed(2)} / ${ev.odds[1].toFixed(2)}`;
+
+        const expTot = (fx.exp_goals[0] + fx.exp_goals[1]).toFixed(2);
+        return `
+          <tr>
+            <td style="font-family:var(--mono);color:var(--muted);white-space:nowrap">${fx.date}</td>
+            <td><span class="lg-badge">${fx.league}</span></td>
+            <td>
+              <div class="match-name match-crest-row">${matchTeamsHtml(fx.home, fx.away, fx.league, 18, fx.home_logo, fx.away_logo)}</div>
+              <div class="match-meta">xG ${fx.exp_goals[0].toFixed(2)}–${fx.exp_goals[1].toFixed(2)} (Σ${expTot}) · Elo ${fx.elo[0]} vs ${fx.elo[1]}</div>
+            </td>
+            <td><div class="prob-stack">${probBars}</div></td>
+            <td class="num">${oddsCell}</td>
+            <td>${valCell}</td>
+            <td class="num" style="font-weight:600">${stakeCell}</td>
+            <td class="num" style="white-space:nowrap">
+              <button class="btn btn-sm btn-brief" onclick="openBriefIdx(${idx})">Brief</button>
+              <button class="btn btn-sm" onclick="trackQuickBetIdx(${idx})">+ Track</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    window.openBriefIdx = (idx) => {
+      const row = state.renderedRows?.[idx];
+      if (row) openBriefObj(row.fx, false);
+    };
+
+    window.trackQuickBetIdx = async (idx) => {
+      const row = state.renderedRows?.[idx];
+      if (!row) return;
+      const { fx, ev } = row;
+      const mkt = state.upcomingMarket;
+      const bankroll = Number($("ctrl-bankroll").value) || 1000;
+      const k = ev.bestK;
+      const payload = {
+        date: fx.date,
+        league: fx.league,
+        match: `${fx.home} v ${fx.away}`,
+        market: mkt,
+        pick: ev.labels[k],
+        line: mkt === "ah" ? ev.pickLine : (mkt === "ou25" ? 2.5 : null),
+        odds: ev.odds[k],
+        stake: ev.isValue ? Number(ev.stake.toFixed(2)) : Number((bankroll * 0.01).toFixed(2)),
+        model_prob: Number(ev.prob[k].toFixed(4)),
+        market_prob: Number(ev.mkt[k].toFixed(4)),
+        ev: Number(ev.evs[k].toFixed(4)),
+      };
+      const res = await fetch("/api/bets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const bk = await res.json();
+        state.overview.bankroll = bk;
+        renderBankroll(bk);
+        const pStr = mkt === "ah" ? `${payload.pick} ${fmtLine(payload.line)}` : payload.pick;
+        showToast(`Tracked ${pStr} on ${payload.match} @ ${payload.odds.toFixed(2)} ($${payload.stake.toFixed(2)})`);
+      }
+    };
+
+    // Market switcher pills (Upcoming)
+    document.querySelectorAll("#up-market-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#up-market-pills .mpill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.upcomingMarket = btn.dataset.mkt;
+        renderUpcoming();
+      });
+    });
+
+    // ===================== MATCH BRIEF DRAWER =====================
+    function closeBrief() {
+      $("brief-backdrop").classList.remove("open");
+      $("brief-drawer").classList.remove("open");
+      $("brief-drawer").setAttribute("aria-hidden", "true");
+    }
+    $("brief-backdrop").addEventListener("click", closeBrief);
+    $("br-close").addEventListener("click", closeBrief);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBrief(); });
+
+    async function openBriefObj(fx, force = false) {
+      if (!fx) return;
+      state.activeBriefFx = fx;
+
+      $("br-league").textContent = fx.league;
+      $("br-date").textContent = fx.date;
+      $("br-title").innerHTML = `<span class="match-crest-row">${matchTeamsHtml(fx.home, fx.away, fx.league, 24, fx.home_logo, fx.away_logo)}</span>`;
+      $("br-sub").textContent = `${fx.league_name} · Projected xG ${fx.exp_goals[0].toFixed(2)} – ${fx.exp_goals[1].toFixed(2)} · Elo ${fx.elo[0]} vs ${fx.elo[1]}`;
+      $("brief-backdrop").classList.add("open");
+      $("brief-drawer").classList.add("open");
+      $("brief-drawer").setAttribute("aria-hidden", "false");
+
+      const cacheKey = fx.id;
+      if (!force && state.briefCache[cacheKey]) {
+        renderBrief(fx, state.briefCache[cacheKey]);
+        return;
+      }
+
+      $("br-body").innerHTML = `<div class="loading">Fetching live FotMob injuries, lineups, form &amp; Google News headlines...</div>`;
+      try {
+        const qs = new URLSearchParams({
+          league: fx.league,
+          date: fx.date,
+          home: fx.home,
+          away: fx.away,
+          force: force ? "true" : "false",
+        });
+        const res = await fetch(`/api/brief?${qs}`);
+        const data = await res.json();
+        state.briefCache[cacheKey] = data;
+        if (state.activeBriefFx?.id === fx.id) renderBrief(fx, data);
+      } catch (err) {
+        $("br-body").innerHTML = `<div class="flag-item sev-high">Failed to load match brief: ${esc(err.message)}</div>`;
+      }
+    }
+
+    $("br-refresh").addEventListener("click", () => {
+      if (state.activeBriefFx) openBriefObj(state.activeBriefFx, true);
+    });
+
+    function renderBrief(fx, data) {
+      const fm = data.fotmob;
+      const flags = data.flags || [];
+      const news = data.news || [];
+
+      if (fm && (fm.stadium || fm.referee)) {
+        const parts = [fx.league_name];
+        if (fm.stadium) parts.push(fm.stadium);
+        if (fm.referee) parts.push(`Ref: ${fm.referee}`);
+        $("br-sub").textContent = parts.join(" · ");
+      }
+
+      // 1. Model Snapshot Strip (1X2 / O2.5 / AH)
+      const ouTxt = fx.ou25 ? `O ${fmtPct(fx.ou25.model[0])} / U ${fmtPct(fx.ou25.model[1])}` : "N/A";
+      const ahTxt = fx.ah ? `${fmtLine(fx.ah.line)} · H ${fmtPct(fx.ah.model[0])} / A ${fmtPct(fx.ah.model[1])}` : "N/A";
+      let html = `
+        <div class="model-strip">
+          <div class="ms-box">
+            <div class="ms-lbl">1X2 Model</div>
+            <div class="ms-val">${fmtPct(fx.model[0])} / ${fmtPct(fx.model[1])} / ${fmtPct(fx.model[2])}</div>
+          </div>
+          <div class="ms-box">
+            <div class="ms-lbl">Over / Under 2.5</div>
+            <div class="ms-val">${ouTxt}</div>
+          </div>
+          <div class="ms-box">
+            <div class="ms-lbl">Asian Handicap</div>
+            <div class="ms-val">${ahTxt}</div>
+          </div>
+        </div>
+      `;
+
+      // 2. Pre-Match Risk Flags
+      if (flags.length) {
+        html += `<div class="brief-sec"><h3>Pre-Match Risk Flags</h3>${flags.map((fl) => {
+          const txt = typeof fl === "object" ? fl.message : String(fl);
+          const low = txt.toLowerCase();
+          const cls = low.includes("missing") && low.includes("key") ? "sev-high"
+            : (low.includes("confirmed") || low.includes("no reported")) ? "sev-info" : "";
+          return `<div class="flag-item ${cls}">${esc(txt)}</div>`;
+        }).join("")}</div>`;
+      }
+
+      // 3. Injuries & Suspensions
+      if (fm) {
+        const renderInjList = (list) => {
+          if (!list || !list.length) return `<div style="font-size:12px;color:var(--accent)">No absences reported</div>`;
+          return list.map((p) => {
+            const valStr = p.market_value_m ? `€${Number(p.market_value_m).toFixed(0)}M` : "";
+            const retStr = p.expected_return && p.expected_return !== "Unknown" ? `Return: ${p.expected_return}` : "";
+            const meta = [p.type, retStr, valStr, p.rating ? `Rtg ${p.rating}` : ""].filter(Boolean).join(" · ");
+            return `
+              <div class="inj-item ${p.is_key ? "is-key" : ""}">
+                <div style="font-weight:600">${esc(p.name)}${p.is_key ? `<span class="key-tag">KEY</span>` : ""}</div>
+                <div style="color:var(--muted);font-size:11px;margin-top:2px">${esc(meta || "Unavailable")}</div>
+              </div>
+            `;
+          }).join("");
+        };
+
+        const hUnav = fm.home?.unavailable || [];
+        const aUnav = fm.away?.unavailable || [];
+        html += `
+          <div class="brief-sec">
+            <h3><span>Injuries &amp; Suspensions</span><span style="font-family:var(--mono);font-size:11px">${hUnav.length} vs ${aUnav.length} out</span></h3>
+            <div class="split-2">
+              <div>
+                <div class="team-col-title"><span>${esc(fx.home)}</span></div>
+                ${renderInjList(hUnav)}
+              </div>
+              <div>
+                <div class="team-col-title"><span>${esc(fx.away)}</span></div>
+                ${renderInjList(aUnav)}
+              </div>
+            </div>
+          </div>
+        `;
+
+        // 4. Starting XI & Formations
+        const hXi = fm.home?.starters || [];
+        const aXi = fm.away?.starters || [];
+        const lType = (fm.lineup_type || "predicted").toLowerCase();
+        const lBadge = lType === "confirmed" || lType === "standard"
+          ? `<span class="status-badge st-won">CONFIRMED XI</span>`
+          : `<span class="status-badge" style="background:rgba(245,158,11,0.16);color:var(--amber)">PREDICTED XI</span>`;
+        if (hXi.length || aXi.length) {
+          const renderXi = (list) => list.length
+            ? `<ul class="xi-list">${list.map((p) => `<li><span>${esc(p.name)}</span><span style="color:var(--dim);font-family:var(--mono)">${p.shirt ? `#${esc(p.shirt)}` : ""}${p.rating ? ` · ${Number(p.rating).toFixed(1)}` : ""}</span></li>`).join("")}</ul>`
+            : `<div style="font-size:12px;color:var(--dim)">Lineup not yet published</div>`;
+          html += `
+            <div class="brief-sec">
+              <h3><span>Lineups &amp; Formations</span>${lBadge}</h3>
+              <div class="split-2">
+                <div>
+                  <div class="team-col-title"><span>${esc(fx.home)}</span><span style="font-family:var(--mono);color:var(--blue);font-size:11px">${esc(fm.home?.formation || "")}</span></div>
+                  ${renderXi(hXi)}
+                </div>
+                <div>
+                  <div class="team-col-title"><span>${esc(fx.away)}</span><span style="font-family:var(--mono);color:var(--blue);font-size:11px">${esc(fm.away?.formation || "")}</span></div>
+                  ${renderXi(aXi)}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        // 5. Recent Form & H2H
+        const hForm = fm.home_form || [];
+        const aForm = fm.away_form || [];
+        const h2h = fm.h2h;
+        if (hForm.length || aForm.length || h2h) {
+          const renderForm = (arr) => arr.length
+            ? `<div class="form-pills">${arr.map((res) => `<span class="fpill fpill-${esc(res)}">${esc(res)}</span>`).join("")}</div>`
+            : `<span style="font-size:12px;color:var(--dim)">—</span>`;
+          const h2hLine = h2h
+            ? `<div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);display:flex;justify-content:space-between">
+                <span>Head-to-Head (recent)</span>
+                <span style="font-family:var(--mono);color:var(--text)">${esc(fx.home)} ${h2h.home_wins}W · ${h2h.draws}D · ${esc(fx.away)} ${h2h.away_wins}W</span>
+              </div>`
+            : "";
+          html += `
+            <div class="brief-sec">
+              <h3>Recent 5-Match Form &amp; H2H</h3>
+              <div class="split-2">
+                <div><div class="team-col-title"><span>${esc(fx.home)}</span></div>${renderForm(hForm)}</div>
+                <div><div class="team-col-title"><span>${esc(fx.away)}</span></div>${renderForm(aForm)}</div>
+              </div>
+              ${h2hLine}
+            </div>
+          `;
+        }
+      } else {
+        html += `<div class="brief-sec"><h3>FotMob Lineups &amp; Injuries</h3><div style="font-size:12px;color:var(--muted)">Fixture not yet matched on FotMob schedule (lineups typically publish 48–72h before kickoff).</div></div>`;
+      }
+
+      // 6. Live Google News Headlines
+      html += `
+        <div class="brief-sec">
+          <h3><span>Latest Team News &amp; Previews</span><span style="font-family:var(--mono);font-size:11px">${news.length} articles</span></h3>
+          ${news.length
+            ? news.map((n) => `
+                <a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">
+                  <div class="news-title">${esc(n.title)}</div>
+                  <div class="news-meta">${esc(n.source || "News")}${n.published ? ` · ${esc(n.published)}` : ""}</div>
+                </a>
+              `).join("")
+            : `<div style="font-size:12px;color:var(--dim)">No recent match preview headlines found.</div>`
+          }
+        </div>
+        <div style="font-size:11px;color:var(--dim);text-align:right;font-family:var(--mono)">Brief cached at ${esc(data.fetched_at || "now")}</div>
+      `;
+
+      $("br-body").innerHTML = html;
+    }
+
+    window.trackQuickBet = async (encoded) => {
+      const payload = JSON.parse(decodeURIComponent(encoded));
+      const res = await fetch("/api/bets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const bk = await res.json();
+        state.overview.bankroll = bk;
+        renderBankroll(bk);
+        showToast(`Tracked ${payload.pick} on ${payload.match} @ ${payload.odds.toFixed(2)} ($${payload.stake.toFixed(2)})`);
+      }
+    };
+
+    // Controls bindings
+    ["ctrl-odds", "ctrl-maxodds", "ctrl-bankroll", "ctrl-valonly"].forEach((id) => {
+      $(id).addEventListener("input", renderUpcoming);
+      $(id).addEventListener("change", renderUpcoming);
+    });
+    $("ctrl-edge").addEventListener("input", () => {
+      $("lbl-edge").textContent = `${$("ctrl-edge").value}%`;
+      renderUpcoming();
+    });
+    $("ctrl-blend").addEventListener("input", () => {
+      $("lbl-blend").textContent = `${$("ctrl-blend").value}%`;
+      renderUpcoming();
+    });
+
+    // ===================== BACKTEST =====================
+    async function loadBacktest() {
+      const ts = $("bt-seasons").value;
+      const mkt = state.backtestMarket;
+      $("bt-kpis").innerHTML = `<div class="kpi"><div class="label">Status</div><div class="val" style="font-size:16px">Running walk-forward (${mkt.toUpperCase()})...</div></div>`;
+      const res = await fetch(`/api/backtest?test_seasons=${ts}&market=${mkt}`);
+      state.backtest = await res.json();
+      renderBacktest();
+    }
+
+    document.querySelectorAll("#bt-market-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#bt-market-pills .mpill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.backtestMarket = btn.dataset.mkt;
+        loadBacktest();
+      });
+    });
+
+    function destroyChart(key) {
+      if (state.charts[key]) {
+        state.charts[key].destroy();
+        delete state.charts[key];
+      }
+    }
+
+    function renderBacktest() {
+      const bt = state.backtest;
+      if (!bt) return;
+      const mkt = bt.market || "1x2";
+      const calMod = bt.models.find((m) => m.name.startsWith("Calibrated"));
+      const openMkt = bt.models.find((m) => m.name.includes("Opening"));
+      const closeMkt = bt.models.find((m) => m.name.includes("Closing"));
+
+      $("bt-kpis").innerHTML = `
+        <div class="kpi"><div class="label">${esc(bt.market_title || "Matches Tested")}</div><div class="val">${bt.matches.toLocaleString()}</div><div class="note">Seasons: ${bt.seasons.join(", ")}</div></div>
+        <div class="kpi"><div class="label">Calibrated Log-Loss</div><div class="val">${calMod.log_loss.toFixed(4)}</div><div class="note">vs Opening: <span class="${calMod.vs_open <= 0 ? "pos" : "warn"}">${calMod.vs_open >= 0 ? "+" : ""}${calMod.vs_open.toFixed(4)}</span> · vs Close: ${calMod.vs_close >= 0 ? "+" : ""}${calMod.vs_close.toFixed(4)}</div></div>
+        <div class="kpi"><div class="label">Brier Score</div><div class="val">${calMod.brier.toFixed(4)}</div><div class="note">Market Open: ${openMkt.brier.toFixed(4)} · Close: ${closeMkt.brier.toFixed(4)}</div></div>
+        <div class="kpi"><div class="label">Tracked xG Coverage</div><div class="val pos">${bt.xg_coverage}%</div><div class="note">11footy shot-coordinate xG &amp; npxG</div></div>
+      `;
+
+      // Models table
+      $("bt-models-tbody").innerHTML = bt.models.map((m) => `
+        <tr>
+          <td style="font-weight:${m.name.startsWith("Calibrated") ? "700" : "500"}">${m.name}</td>
+          <td class="num">${m.log_loss.toFixed(4)}</td>
+          <td class="num ${m.vs_open <= 0 ? "pos" : ""}">${m.vs_open >= 0 ? "+" : ""}${m.vs_open.toFixed(4)}</td>
+          <td class="num ${m.vs_close <= 0 ? "pos" : ""}">${m.vs_close >= 0 ? "+" : ""}${m.vs_close.toFixed(4)}</td>
+          <td class="num">${m.brier.toFixed(4)}</td>
+        </tr>
+      `).join("");
+
+      // ROI/CLV table
+      const roiRows = [];
+      Object.values(bt.odds_benchmarks).forEach((bm) => {
+        bm.rows.forEach((r, idx) => {
+          roiRows.push(`
+            <tr>
+              <td>${idx === 0 ? `<strong>${bm.label}</strong>` : ""}</td>
+              <td class="num">${fmtPct(r.min_edge)}</td>
+              <td class="num">${r.bets.toLocaleString()}</td>
+              <td class="num ${r.roi >= 0 ? "pos" : "neg"}">${fmtSignedPct(r.roi, 1)}</td>
+              <td class="num ${r.clv >= 0 ? "pos" : "neg"}">${fmtSignedPct(r.clv, 1)}</td>
+            </tr>
+          `);
+        });
+      });
+      $("bt-roi-tbody").innerHTML = roiRows.join("");
+
+      // Calibration chart with market-appropriate bounds
+      const calMin = mkt === "1x2" ? 0.0 : mkt === "ou25" ? 0.25 : 0.42;
+      const calMax = mkt === "1x2" ? 0.85 : mkt === "ou25" ? 0.75 : 0.58;
+      destroyChart("cal");
+      state.charts.cal = new Chart($("chart-cal"), {
+        type: "scatter",
+        data: {
+          datasets: [
+            {
+              label: "Perfect Calibration (y = x)",
+              data: [{ x: calMin, y: calMin }, { x: calMax, y: calMax }],
+              type: "line",
+              borderColor: "rgba(148,163,184,0.45)",
+              borderDash: [5, 5],
+              pointRadius: 0,
+              borderWidth: 1.5,
+            },
+            {
+              label: "Calibrated xG Model",
+              data: bt.reliability.map((b) => ({ x: b.pred, y: b.actual, count: b.count, lbl: b.label })),
+              showLine: true,
+              borderColor: "#10b981",
+              backgroundColor: "#10b981",
+              pointRadius: 5,
+              borderWidth: 2,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "#8b9bb8" } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ctx.raw.lbl ? `${ctx.raw.lbl}: pred ${(ctx.raw.x*100).toFixed(1)}% vs actual ${(ctx.raw.y*100).toFixed(1)}% (n=${ctx.raw.count})` : "",
+              },
+            },
+          },
+          scales: {
+            x: { min: calMin, max: calMax, title: { display: true, text: "Predicted Probability", color: "#8b9bb8" }, ticks: { color: "#8b9bb8", callback: (v) => `${Math.round(v*100)}%` }, grid: { color: "rgba(36,49,77,0.45)" } },
+            y: { min: calMin, max: calMax, title: { display: true, text: "Actual Hit Rate", color: "#8b9bb8" }, ticks: { color: "#8b9bb8", callback: (v) => `${Math.round(v*100)}%` }, grid: { color: "rgba(36,49,77,0.45)" } },
+          },
+        },
+      });
+
+      // Per-league bar chart with market-appropriate y-floor
+      const allLL = bt.per_league.flatMap((l) => [l.model, l.open, l.close]);
+      const yFloor = Math.max(0, Math.floor((Math.min(...allLL) - 0.015) * 100) / 100);
+      destroyChart("league");
+      state.charts.league = new Chart($("chart-league"), {
+        type: "bar",
+        data: {
+          labels: bt.per_league.map((l) => l.code),
+          datasets: [
+            { label: "Calibrated xG Model", data: bt.per_league.map((l) => l.model), backgroundColor: "#10b981", borderRadius: 3 },
+            { label: "Opening Market", data: bt.per_league.map((l) => l.open), backgroundColor: "#38bdf8", borderRadius: 3 },
+            { label: "Sharp Closing", data: bt.per_league.map((l) => l.close), backgroundColor: "#a78bfa", borderRadius: 3 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "#8b9bb8" } },
+            tooltip: {
+              callbacks: {
+                title: (items) => {
+                  const lg = bt.per_league[items[0].dataIndex];
+                  return `${lg.name} (${lg.code}) · ${lg.matches} matches`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: { ticks: { color: "#8b9bb8", font: { size: 10 } }, grid: { display: false } },
+            y: { min: yFloor, ticks: { color: "#8b9bb8" }, grid: { color: "rgba(36,49,77,0.45)" } },
+          },
+        },
+      });
+
+      renderPnlCurve();
+    }
+
+    function renderPnlCurve() {
+      const bt = state.backtest;
+      if (!bt) return;
+      const oKey = $("bt-odds-key").value;
+      const eKey = $("bt-edge-key").value;
+      const bm = bt.odds_benchmarks[oKey];
+      const pts = bm.curves[eKey] || [];
+      const row = bm.rows.find((r) => r.min_edge.toFixed(2) === eKey);
+      $("bt-curve-sub").textContent = `${bm.label} · EV > ${Math.round(Number(eKey)*100)}% · ${row.bets} bets · ROI ${fmtSignedPct(row.roi, 1)} · CLV ${fmtSignedPct(row.clv, 1)}`;
+
+      destroyChart("pnl");
+      const lastPnl = pts.length ? pts[pts.length - 1].pnl : 0;
+      const col = lastPnl >= 0 ? "#10b981" : "#f43f5e";
+      state.charts.pnl = new Chart($("chart-pnl"), {
+        type: "line",
+        data: {
+          labels: pts.map((p) => p.date),
+          datasets: [{
+            label: "Cumulative Units P&L",
+            data: pts.map((p) => p.pnl),
+            borderColor: col,
+            backgroundColor: lastPnl >= 0 ? "rgba(16,185,129,0.12)" : "rgba(244,63,94,0.12)",
+            fill: true,
+            pointRadius: 0,
+            borderWidth: 2,
+            tension: 0.15,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#8b9bb8" } } },
+          scales: {
+            x: { ticks: { color: "#8b9bb8", maxTicksLimit: 10 }, grid: { display: false } },
+            y: { ticks: { color: "#8b9bb8" }, grid: { color: "rgba(36,49,77,0.45)" } },
+          },
+        },
+      });
+    }
+
+    $("bt-seasons").addEventListener("change", loadBacktest);
+    $("bt-odds-key").addEventListener("change", renderPnlCurve);
+    $("bt-edge-key").addEventListener("change", renderPnlCurve);
+
+    // ===================== TEAM RATINGS =====================
+    function renderRatings() {
+      if (!state.overview) return;
+      const lg = state.overview.ratings[state.ratingsLeague];
+      if (!lg) return;
+      $("ratings-table-title").textContent = `${lg.name} — Team Power Ratings (Season ${lg.season})`;
+
+      $("ratings-tbody").innerHTML = lg.teams.map((t) => {
+        const npNet = t.npxg_att + t.npxg_def;
+        return `
+          <tr>
+            <td style="color:var(--dim);font-family:var(--mono)">${t.rank}</td>
+            <td style="font-weight:600"><span class="team-inline">${teamLogoHtml(t.team, state.ratingsLeague, 20)}<span>${esc(t.team)}</span></span></td>
+            <td class="num">${t.elo.toFixed(0)}</td>
+            <td class="num ${t.attack >= 0 ? "pos" : "neg"}">${t.attack >= 0 ? "+" : ""}${t.attack.toFixed(2)}</td>
+            <td class="num ${t.defence >= 0 ? "pos" : "neg"}">${t.defence >= 0 ? "+" : ""}${t.defence.toFixed(2)}</td>
+            <td class="num" style="font-weight:700">${t.net >= 0 ? "+" : ""}${t.net.toFixed(2)}</td>
+            <td class="num">${npNet >= 0 ? "+" : ""}${npNet.toFixed(2)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      destroyChart("ratings");
+      state.charts.ratings = new Chart($("chart-ratings"), {
+        type: "scatter",
+        data: {
+          datasets: [{
+            label: lg.name,
+            data: lg.teams.map((t) => ({ x: t.attack, y: t.defence, team: t.team, elo: t.elo })),
+            backgroundColor: lg.teams.map((t) => t.net >= 0.25 ? "#10b981" : t.net <= -0.25 ? "#f43f5e" : "#38bdf8"),
+            pointRadius: 6,
+            pointHoverRadius: 8,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.raw.team}: Att ${ctx.raw.x >= 0 ? "+" : ""}${ctx.raw.x.toFixed(2)}, Def ${ctx.raw.y >= 0 ? "+" : ""}${ctx.raw.y.toFixed(2)}, Elo ${ctx.raw.elo.toFixed(0)}`,
+              },
+            },
+          },
+          scales: {
+            x: { title: { display: true, text: "Attack Strength (higher = scores more)", color: "#8b9bb8" }, ticks: { color: "#8b9bb8" }, grid: { color: "rgba(36,49,77,0.45)" } },
+            y: { title: { display: true, text: "Defence Strength (higher = concedes fewer)", color: "#8b9bb8" }, ticks: { color: "#8b9bb8" }, grid: { color: "rgba(36,49,77,0.45)" } },
+          },
+        },
+      });
+    }
+
+    // ===================== BANKROLL TRACKER =====================
+    function renderBankroll(bk) {
+      $("bk-start-input").value = bk.starting_bankroll;
+      $("ctrl-bankroll").value = bk.current_bankroll;
+
+      $("bk-kpis").innerHTML = `
+        <div class="kpi"><div class="label">Current Bankroll</div><div class="val">${fmtMoney(bk.current_bankroll)}</div><div class="note">Available: ${fmtMoney(bk.available_bankroll)} (${bk.open_count} open)</div></div>
+        <div class="kpi"><div class="label">Realized P&amp;L</div><div class="val ${bk.realized_pnl >= 0 ? "pos" : "neg"}">${bk.realized_pnl >= 0 ? "+" : ""}${fmtMoney(bk.realized_pnl)}</div><div class="note">ROI: ${fmtSignedPct(bk.roi, 1)} on ${fmtMoney(bk.staked_settled)} settled</div></div>
+        <div class="kpi"><div class="label">Open Exposure</div><div class="val">${fmtMoney(bk.open_exposure)}</div><div class="note">${bk.open_count} active bet(s)</div></div>
+        <div class="kpi"><div class="label">Win Rate</div><div class="val">${bk.settled_count ? fmtPct(bk.win_rate, 1) : "—"}</div><div class="note">${bk.wins} won / ${bk.settled_count} settled</div></div>
+      `;
+
+      destroyChart("equity");
+      state.charts.equity = new Chart($("chart-equity"), {
+        type: "line",
+        data: {
+          labels: bk.equity_curve.map((p) => p.label),
+          datasets: [{
+            label: "Bankroll ($)",
+            data: bk.equity_curve.map((p) => p.bankroll),
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16,185,129,0.12)",
+            fill: true,
+            pointRadius: 3,
+            borderWidth: 2,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#8b9bb8" }, grid: { display: false } },
+            y: { ticks: { color: "#8b9bb8", callback: (v) => `$${v}` }, grid: { color: "rgba(36,49,77,0.45)" } },
+          },
+        },
+      });
+
+      const tb = $("bk-tbody");
+      if (!bk.bets.length) {
+        tb.innerHTML = `<tr><td colspan="10" class="loading">No bets logged yet. Track a pick from Upcoming Value or add one above.</td></tr>`;
+        return;
+      }
+      tb.innerHTML = bk.bets.map((b) => {
+        let pnl = "—", pnlCls = "";
+        if (b.status === "won") {
+          pnl = `+${fmtMoney(b.stake * (b.odds - 1))}`;
+          pnlCls = "pos";
+        } else if (b.status === "half_won") {
+          pnl = `+${fmtMoney(0.5 * b.stake * (b.odds - 1))}`;
+          pnlCls = "pos";
+        } else if (b.status === "half_lost") {
+          pnl = `-${fmtMoney(0.5 * b.stake)}`;
+          pnlCls = "neg";
+        } else if (b.status === "lost") {
+          pnl = `-${fmtMoney(b.stake)}`;
+          pnlCls = "neg";
+        } else if (b.status === "void") {
+          pnl = "$0.00";
+        }
+        const isAh = (b.market === "ah") || String(b.pick || "").startsWith("AH");
+        const pickDisp = isAh && b.line != null ? `${b.pick} ${fmtLine(b.line)}` : b.pick;
+        const stDisp = b.status === "half_won" ? "½ won" : b.status === "half_lost" ? "½ lost" : b.status;
+        return `
+          <tr>
+            <td style="font-family:var(--mono);color:var(--muted)">${b.date}</td>
+            <td><span class="lg-badge">${b.league}</span></td>
+            <td><div class="match-name">${esc(b.match)}</div>${b.notes ? `<div class="match-meta">${esc(b.notes)}</div>` : ""}</td>
+            <td style="font-family:var(--mono);font-weight:700">${esc(pickDisp)}</td>
+            <td class="num">${Number(b.odds).toFixed(2)}</td>
+            <td class="num">${fmtMoney(b.stake)}</td>
+            <td class="num">${b.ev != null ? fmtSignedPct(b.ev, 0) : "—"}</td>
+            <td><span class="status-badge st-${b.status}">${stDisp}</span></td>
+            <td class="num ${pnlCls}" style="font-weight:700">${pnl}</td>
+            <td class="num" style="white-space:nowrap">
+              <button class="btn btn-sm" onclick="setBetStatus('${b.id}','won')">Won</button>
+              ${isAh ? `<button class="btn btn-sm" onclick="setBetStatus('${b.id}','half_won')" title="Half Win (quarter-ball AH)">½W</button>` : ""}
+              ${isAh ? `<button class="btn btn-sm" onclick="setBetStatus('${b.id}','half_lost')" title="Half Loss (quarter-ball AH)">½L</button>` : ""}
+              <button class="btn btn-sm" onclick="setBetStatus('${b.id}','lost')">Lost</button>
+              <button class="btn btn-sm" onclick="setBetStatus('${b.id}','void')">Void</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteBet('${b.id}')">×</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    window.setBetStatus = async (id, status) => {
+      const res = await fetch(`/api/bets/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        const bk = await res.json();
+        state.overview.bankroll = bk;
+        renderBankroll(bk);
+        renderUpcoming();
+        showToast(`Bet marked ${status.toUpperCase()}`);
+      }
+    };
+
+    window.deleteBet = async (id) => {
+      const res = await fetch(`/api/bets/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        const bk = await res.json();
+        state.overview.bankroll = bk;
+        renderBankroll(bk);
+        renderUpcoming();
+        showToast("Bet removed");
+      }
+    };
+
+    $("bk-start-save").addEventListener("click", async () => {
+      const val = Number($("bk-start-input").value);
+      if (!val || val <= 0) return;
+      const res = await fetch("/api/bankroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ starting_bankroll: val }),
+      });
+      if (res.ok) {
+        const bk = await res.json();
+        state.overview.bankroll = bk;
+        renderBankroll(bk);
+        renderUpcoming();
+        showToast(`Starting bankroll updated to $${val.toFixed(2)}`);
+      }
+    });
+
+    $("bet-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pick = $("f-pick").value;
+      const market = pick.startsWith("AH") ? "ah" : (pick === "O2.5" || pick === "U2.5") ? "ou25" : "1x2";
+      const lineRaw = $("f-line").value.trim();
+      const payload = {
+        match: $("f-match").value.trim(),
+        league: $("f-league").value,
+        date: $("f-date").value.trim(),
+        market,
+        pick,
+        line: lineRaw !== "" ? Number(lineRaw) : (market === "ou25" ? 2.5 : null),
+        odds: Number($("f-odds").value),
+        stake: Number($("f-stake").value),
+        notes: $("f-notes").value.trim(),
+      };
+      const res = await fetch("/api/bets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const bk = await res.json();
+        state.overview.bankroll = bk;
+        renderBankroll(bk);
+        $("f-match").value = "";
+        $("f-notes").value = "";
+        $("f-line").value = "";
+        showToast(`Logged ${payload.pick} on ${payload.match}`);
+      }
+    });
+
+    // ===================== AI DAILY SPECIAL BLENDED STAKES =====================
+    async function loadSpecials() {
+      const bkInput = $("sp-bankroll");
+      if (state.overview && (!bkInput.dataset.touched)) {
+        bkInput.value = state.overview.bankroll.current_bankroll;
+      }
+      const bkVal = Number(bkInput.value) || 1000;
+      const res = await fetch(`/api/specials?window=${encodeURIComponent(state.spWindow)}&bankroll=${encodeURIComponent(bkVal)}`);
+      if (!res.ok) return;
+      state.specials = await res.json();
+      renderSpecials();
+    }
+
+    function renderSpecials() {
+      const sp = state.specials;
+      if (!sp) return;
+
+      $("sp-status").textContent =
+        `Built ${sp.generated_at} · Scanned ${sp.fixtures_scanned} fixtures · ${sp.qualified_legs} rule-compliant legs · ${sp.traps_blocked_count} trap favorites auto-blocked`;
+
+      const fb = $("sp-fallback-banner");
+      if (sp.fallback_note) {
+        fb.textContent = sp.fallback_note;
+        fb.style.display = "block";
+      } else {
+        fb.style.display = "none";
+      }
+
+      $("sp-kpis").innerHTML = `
+        <div class="kpi"><div class="label">Daily Special Slips</div><div class="val">${sp.slips.length}</div><div class="note">Banker Safe · Balanced · Smart Value</div></div>
+        <div class="kpi"><div class="label">Strict Daily Risk Cap</div><div class="val pos">${sp.total_daily_risk_pct}% (${fmtMoney(sp.total_daily_risk_amt)})</div><div class="note">Max total exposure across all 3 slips on ${fmtMoney(sp.bankroll)}</div></div>
+        <div class="kpi"><div class="label">Qualified Safe Legs</div><div class="val" style="color:var(--blue)">${sp.qualified_legs}</div><div class="note">Straight · Double Chance · O1.5/O2.5/U3.5 · BTTS</div></div>
+        <div class="kpi"><div class="label">Traps Auto-Blocked</div><div class="val" style="color:var(--amber)">${sp.traps_blocked_count}</div><div class="note">Draw-Traps, H2H Bogeys &amp; Cold-Form filtered out</div></div>
+      `;
+
+      const grid = $("sp-slips-grid");
+      if (!sp.slips.length) {
+        grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:32px">No fixtures meet strict anti-loss guardrails in this window. Try switching to <strong>All 7 Days</strong>.</div>`;
+      } else {
+        grid.innerHTML = sp.slips.map((slip, sIdx) => `
+          <article class="slip-card risk-${esc(slip.risk_level)}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+              <div>
+                <h3 style="margin:0;font-size:16px;font-weight:800">${esc(slip.title)}</h3>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:2px">${esc(slip.mix_summary)}</div>
+              </div>
+              <span class="rank-pill ${slip.risk_level === 'LOW' ? 'top-tier' : ''}">${esc(slip.badge)}</span>
+            </div>
+
+            <div style="font-size:12px;color:var(--muted);line-height:1.45">${esc(slip.description)}</div>
+
+            <div class="slip-metrics">
+              <div class="pm-tile">
+                <div class="k">Hit Prob</div>
+                <div class="v" style="color:var(--accent)">${fmtPct(slip.combined_prob, 1)}</div>
+              </div>
+              <div class="pm-tile">
+                <div class="k">Comb. Odds</div>
+                <div class="v">${slip.combined_odds.toFixed(2)}x</div>
+              </div>
+              <div class="pm-tile">
+                <div class="k">Strict Stake</div>
+                <div class="v" style="color:var(--blue)">${fmtMoney(slip.recommended_stake)}</div>
+              </div>
+              <div class="pm-tile">
+                <div class="k">Est. Return</div>
+                <div class="v">${fmtMoney(slip.est_return)}</div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${slip.legs.map((lg, li) => `
+                <div class="leg-row">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <span class="mkt-chip mkt-${esc(lg.market_type)}">LEG ${li + 1} · ${esc(lg.market_label.toUpperCase())}</span>
+                      <span class="lg-badge">${esc(lg.league)}</span>
+                      <span style="font-family:var(--mono);font-size:11px;color:var(--dim)">${esc(lg.date)} ${esc(lg.kickoff_utc.slice(11))}</span>
+                    </div>
+                    <span style="font-family:var(--mono);font-size:12px;font-weight:700;color:var(--accent)">${fmtPct(lg.prob)} · @ ${lg.odds.toFixed(2)}${lg.is_live_odds ? "" : " est"}</span>
+                  </div>
+                  <div class="match-crest-row" style="font-size:13.5px;font-weight:700">${matchTeamsHtml(lg.home, lg.away, lg.league, 20, lg.home_logo, lg.away_logo)} <span style="color:var(--dim)">→</span> <span style="color:#fff">${esc(lg.pick)}</span></div>
+                  <div style="font-size:11.5px;color:var(--muted)">${esc(lg.rationale)}</div>
+                  <div>${(lg.badges || []).map((b) => `<span class="rule-ok">${esc(b)}</span>`).join("")}</div>
+                </div>
+              `).join("")}
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:6px;border-top:1px solid var(--border)">
+              <span style="font-size:11.5px;color:var(--dim);font-family:var(--mono)">${slip.leg_count} legs · Est. profit +${fmtMoney(slip.est_profit)}</span>
+              <button class="btn btn-sm" style="border-color:rgba(16,185,129,0.5);color:var(--accent)" onclick="logSpecialSlip(${sIdx})">+ Log Slip to Bankroll</button>
+            </div>
+          </article>
+        `).join("");
+      }
+
+      $("sp-rules-wrap").innerHTML = (sp.rules || []).map((r) => `
+        <div class="imp-item">
+          <div class="imp-head"><span class="imp-pill imp-GOOD">${esc(r.id)}</span><span>${esc(r.name)}</span></div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.45">${esc(r.desc)}</div>
+        </div>
+      `).join("");
+
+      $("sp-traps-wrap").innerHTML = (sp.blocked_traps || []).length
+        ? sp.blocked_traps.map((t) => `
+            <div class="trap-row">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+                <strong class="match-crest-row"><span class="lg-badge">${esc(t.league)}</span>${t.home && t.away ? matchTeamsHtml(t.home, t.away, t.league, 18, t.home_logo, t.away_logo) : esc(t.match)}</strong>
+                <span style="font-family:var(--mono);font-size:11px;color:#fcd34d">Blocked: ${esc(t.raw_pick)}</span>
+              </div>
+              <div style="color:var(--muted);font-size:11.5px">Why: ${esc(t.reasons.join(" · "))}</div>
+              <div style="color:#6ee7b7;font-size:11.5px;margin-top:2px"><strong>Rule Action:</strong> ${esc(t.action)}</div>
+            </div>
+          `).join("")
+        : `<div style="color:var(--muted);font-size:12px">All high-probability favorites passed every guardrail in this window.</div>`;
+    }
+
+    window.logSpecialSlip = async (idx) => {
+      const slip = state.specials?.slips?.[idx];
+      if (!slip) return;
+      const legSummary = slip.legs.map((l) => `${l.home} v ${l.away}: ${l.pick} (@${l.odds})`).join(" | ");
+      const payload = {
+        date: slip.legs[0]?.date || new Date().toISOString().slice(0, 10),
+        league: "MIX",
+        match: `${slip.title} (${slip.leg_count} legs)`,
+        market: "special",
+        pick: "SPECIAL",
+        odds: slip.combined_odds,
+        stake: Math.max(1, slip.recommended_stake),
+        model_prob: slip.combined_prob,
+        notes: legSummary.slice(0, 280),
+      };
+      const res = await fetch("/api/bets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const bk = await res.json();
+        if (state.overview) state.overview.bankroll = bk;
+        renderBankroll(bk);
+        showToast(`Logged ${slip.title} ($${payload.stake.toFixed(2)} @ ${payload.odds.toFixed(2)}x) to Bankroll`);
+      }
+    };
+
+    document.querySelectorAll("#sp-win-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#sp-win-pills .mpill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.spWindow = btn.dataset.win;
+        loadSpecials();
+        if (state.spSub === "builder") loadBuilderCatalog();
+      });
+    });
+    $("sp-bankroll").addEventListener("change", () => {
+      $("sp-bankroll").dataset.touched = "1";
+      loadSpecials();
+      if (state.builderSelections?.length) evaluateCustomSlip();
+    });
+    $("btn-sp-reload").addEventListener("click", () => {
+      loadSpecials();
+      if (state.spSub === "builder") loadBuilderCatalog();
+      if (state.spSub === "history") loadSpecialsHistory(true);
+      if (state.spSub === "alerts") loadAlertsStatus();
+    });
+
+    // --- Specials Sub-Tab Switcher ---
+    state.spSub = "daily";
+    state.builderSelections = [];
+    state.builderCatalog = [];
+    state.builderEval = null;
+
+    document.querySelectorAll("#sp-subtab-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#sp-subtab-pills .mpill").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".sp-subpanel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        state.spSub = btn.dataset.sub;
+        $(`sp-sub-${state.spSub}`).classList.add("active");
+        $("sp-win-ctrl").style.display = (state.spSub === "daily" || state.spSub === "builder") ? "" : "none";
+        if (state.spSub === "builder") loadBuilderCatalog();
+        if (state.spSub === "history") loadSpecialsHistory(false);
+        if (state.spSub === "alerts") loadAlertsStatus();
+      });
+    });
+
+    // --- Custom Slip Builder (Live R1-R6 Guardrails) ---
+    async function loadBuilderCatalog() {
+      const res = await fetch(`/api/specials/catalog?window=${encodeURIComponent(state.spWindow)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      state.builderCatalog = data.matches || [];
+      renderBuilderCatalog();
+    }
+
+    function renderBuilderCatalog() {
+      const q = ($("b-search").value || "").trim().toLowerCase();
+      const selSet = new Set(state.builderSelections.map((s) => `${s.match_id}|${s.pick_code}`));
+      const rows = state.builderCatalog.filter((m) =>
+        !q || m.home.toLowerCase().includes(q) || m.away.toLowerCase().includes(q) || m.league.toLowerCase().includes(q) || m.league_name.toLowerCase().includes(q)
+      );
+      if (!rows.length) {
+        $("b-catalog").innerHTML = `<div class="card" style="text-align:center;color:var(--muted);padding:24px">No matching fixtures in this window.</div>`;
+        return;
+      }
+      $("b-catalog").innerHTML = rows.map((m) => `
+        <div class="cat-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="match-crest-row" style="font-size:13.5px;font-weight:700">
+              <span class="lg-badge">${esc(m.league)}</span>
+              ${matchTeamsHtml(m.home, m.away, m.league, 18, m.home_logo, m.away_logo)}
+            </div>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">${esc(m.date)} ${esc(m.kickoff_utc.slice(11))} · xG ${m.exp_goals[0].toFixed(2)}–${m.exp_goals[1].toFixed(2)}</span>
+          </div>
+          <div class="opt-grid">
+            ${m.options.map((o) => {
+              const isSel = selSet.has(`${m.match_id}|${o.pick_code}`);
+              const tip = o.warnings?.length ? o.warnings.join(" | ") : "Passes R1–R4 guardrails";
+              return `
+                <button class="opt-btn g-${esc(o.guard)} ${isSel ? "selected" : ""}" title="${esc(tip)}"
+                  onclick="toggleBuilderLeg('${esc(m.match_id).replace(/'/g, "\\'")}', '${esc(o.pick_code)}')">
+                  <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.pick)}</div>
+                  <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:2px">
+                    <span>${fmtPct(o.prob)}</span>
+                    <span style="color:var(--accent)">@${o.odds.toFixed(2)}</span>
+                  </div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.toggleBuilderLeg = async (matchId, pickCode) => {
+      const idx = state.builderSelections.findIndex((s) => s.match_id === matchId && s.pick_code === pickCode);
+      if (idx >= 0) {
+        state.builderSelections.splice(idx, 1);
+      } else {
+        state.builderSelections.push({ match_id: matchId, pick_code: pickCode });
+      }
+      renderBuilderCatalog();
+      await evaluateCustomSlip();
+    };
+
+    async function evaluateCustomSlip() {
+      const bankroll = Number($("sp-bankroll").value) || 1000;
+      const res = await fetch("/api/specials/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ selections: state.builderSelections, bankroll }),
+      });
+      if (!res.ok) return;
+      const ev = await res.json();
+      state.builderEval = ev;
+
+      const vEl = $("b-verdict");
+      vEl.textContent = ev.verdict;
+      vEl.className = "verdict-pill " + (ev.verdict === "STRICT PASS" || ev.verdict === "EMPTY" ? "v-STRICT" : ev.verdict === "CAUTION" ? "v-CAUTION" : "v-HIGH");
+
+      $("b-score").textContent = ev.leg_count ? `${ev.safety_score}/100` : "—";
+      $("b-prob").textContent = ev.leg_count ? fmtPct(ev.combined_prob, 1) : "—";
+      $("b-odds").textContent = `${ev.combined_odds.toFixed(2)}x`;
+      $("b-rec-stake").textContent = fmtMoney(ev.recommended_stake);
+      if (ev.recommended_stake > 0) $("b-stake").value = Math.max(1, Math.round(ev.recommended_stake));
+
+      $("b-slip-warns").innerHTML = (ev.slip_warnings || []).map((w) => `<span class="warn-chip">⚠ ${esc(w)}</span>`).join("");
+
+      if (!ev.legs.length) {
+        $("b-legs-wrap").innerHTML = `<div style="color:var(--muted);font-size:12px;text-align:center;padding:18px;border:1px dashed var(--border);border-radius:10px">Click any market button on the left to build your custom blended ticket.</div>`;
+        return;
+      }
+
+      $("b-legs-wrap").innerHTML = ev.legs.map((lg, i) => `
+        <div class="leg-row">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <span class="mkt-chip mkt-${esc(lg.market_type)}">${esc(lg.market_label.toUpperCase())}</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-family:var(--mono);font-size:11.5px;color:var(--accent);font-weight:700">${fmtPct(lg.prob)} @ ${lg.odds.toFixed(2)}</span>
+              <button class="btn btn-sm" style="padding:2px 7px;font-size:11px" onclick="toggleBuilderLeg('${esc(lg.match_id).replace(/'/g, "\\'")}', '${esc(lg.pick_code)}')">✕</button>
+            </div>
+          </div>
+          <div class="match-crest-row" style="font-size:12.5px;font-weight:700">
+            ${matchTeamsHtml(lg.home, lg.away, lg.league, 16, lg.home_logo, lg.away_logo)} → <span style="color:#fff">${esc(lg.pick)}</span>
+          </div>
+          ${(lg.badges || []).length ? `<div>${lg.badges.map((b) => `<span class="rule-ok">${esc(b)}</span>`).join("")}</div>` : ""}
+          ${(lg.warnings || []).map((w) => `<span class="warn-chip">⚠ ${esc(w)}</span>`).join("")}
+        </div>
+      `).join("");
+    }
+
+    $("b-search").addEventListener("input", renderBuilderCatalog);
+    $("b-clear-btn").addEventListener("click", () => {
+      state.builderSelections = [];
+      renderBuilderCatalog();
+      evaluateCustomSlip();
+    });
+    $("b-save-btn").addEventListener("click", async () => {
+      if (!state.builderSelections.length) {
+        showToast("Pick at least 1 leg first");
+        return;
+      }
+      const bankroll = Number($("sp-bankroll").value) || 1000;
+      const stake = Number($("b-stake").value) || 10;
+      const title = ($("b-title").value || "My Custom Special").trim();
+      const alsoBk = $("b-also-bk").checked;
+      const res = await fetch("/api/specials/custom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, selections: state.builderSelections, stake, bankroll, also_log_bankroll: alsoBk }),
+      });
+      if (res.ok) {
+        const out = await res.json();
+        if (out.bankroll && state.overview) {
+          state.overview.bankroll = out.bankroll;
+          renderBankroll(out.bankroll);
+        }
+        state.builderSelections = [];
+        renderBuilderCatalog();
+        evaluateCustomSlip();
+        showToast(`Saved "${title}" to Supabase for automatic leg-by-leg grading!`);
+      }
+    });
+
+    // --- Tracked Slips History (Supabase Auto-Graded) ---
+    async function loadSpecialsHistory(settleNow = false) {
+      $("sph-status").textContent = settleNow ? "Checking ESPN & football-data.co.uk to grade finished slip legs..." : "Loading auto-tracked slips from Supabase...";
+      const url = settleNow ? "/api/specials/settle" : "/api/specials/history";
+      const res = await fetch(url, { method: settleNow ? "POST" : "GET" });
+      if (!res.ok) return;
+      const data = await res.json();
+      state.specialsHistory = data;
+      renderSpecialsHistory();
+      if (settleNow) {
+        showToast(data.newly_graded_legs ? `Graded ${data.newly_graded_legs} newly finished leg(s) in Supabase!` : "All finished slip legs are up to date");
+      }
+    }
+
+    function renderSpecialsHistory() {
+      const h = state.specialsHistory;
+      if (!h) return;
+      const sm = h.summary || {};
+      $("sph-status").textContent = `${sm.total_slips || 0} tracked slips in Supabase (${sm.pending || 0} pending, ${sm.settled || 0} settled) · Last checked: ${h.last_settled || "just now"}`;
+
+      $("sph-kpis").innerHTML = `
+        <div class="kpi"><div class="label">Tracked Slips</div><div class="val">${sm.total_slips || 0}</div><div class="note">${sm.pending || 0} pending · ${sm.settled || 0} settled</div></div>
+        <div class="kpi"><div class="label">Slip Hit Rate</div><div class="val pos">${sm.hit_rate != null ? fmtPct(sm.hit_rate, 1) : "—"}</div><div class="note">${sm.won || 0} Won · ${sm.lost || 0} Lost</div></div>
+        <div class="kpi"><div class="label">Realized Net P&amp;L</div><div class="val ${(sm.total_pnl || 0) >= 0 ? "pos" : "neg"}">${fmtMoney(sm.total_pnl || 0)}</div><div class="note">On ${fmtMoney(sm.total_staked || 0)} settled stake</div></div>
+        <div class="kpi"><div class="label">Tracked ROI</div><div class="val ${(sm.roi || 0) >= 0 ? "pos" : "neg"}">${sm.roi != null ? fmtSignedPct(sm.roi, 1) : "—"}</div><div class="note">Auto-graded leg-by-leg in Supabase</div></div>
+      `;
+
+      $("sph-tiers").innerHTML = (h.tier_stats || []).length
+        ? h.tier_stats.map((t) => `
+            <div class="imp-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div><strong>${esc(t.tier)}</strong> <span style="color:var(--muted);font-size:11.5px">(${t.won}W-${t.lost}L · ${t.pending} pending)</span></div>
+              <span style="font-family:var(--mono);font-size:12px;color:${t.pnl >= 0 ? "var(--accent)" : "var(--red)"}">${t.hit_rate != null ? fmtPct(t.hit_rate, 0) : "Pending"} · ${fmtMoney(t.pnl)}</span>
+            </div>`).join("")
+        : `<div style="color:var(--muted);font-size:12px">Slips will appear here automatically as daily AI slips lock in.</div>`;
+
+      $("sph-markets").innerHTML = (h.market_stats || []).length
+        ? h.market_stats.map((m) => `
+            <div class="imp-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div><strong>${esc(m.market)}</strong> <span style="color:var(--muted);font-size:11.5px">(${m.won}W-${m.lost}L · ${m.pending} pending)</span></div>
+              <span style="font-family:var(--mono);font-size:12px;color:var(--blue)">${m.win_rate != null ? fmtPct(m.win_rate, 1) : "Pending"}</span>
+            </div>`).join("")
+        : `<div style="color:var(--muted);font-size:12px">Leg market breakdown populates once slips are locked.</div>`;
+
+      $("sph-list").innerHTML = (h.slips || []).length
+        ? h.slips.map((s) => {
+            const st = s.status || "pending";
+            const stBadge = st === "won" ? `<span class="res-badge res-won">✓ SLIP WON (+${fmtMoney(s.pnl)})</span>`
+              : st === "lost" ? `<span class="res-badge res-lost">✕ SLIP LOST (${fmtMoney(s.pnl)})</span>`
+              : `<span class="res-badge res-pend">⏳ PENDING</span>`;
+            const delBtn = s.source === "custom" ? `<button class="btn btn-sm" style="font-size:11px" onclick="deleteTrackedSlip('${esc(s.key).replace(/'/g, "\\'")}')">Delete</button>` : "";
+            return `
+              <div class="res-item is-${st === 'won' ? 'won' : st === 'lost' ? 'lost' : 'pend'}" style="margin-bottom:12px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    ${stBadge}
+                    <strong style="font-size:14.5px">${esc(s.title)}</strong>
+                    <span class="lg-badge">${s.source === "custom" ? "CUSTOM" : "AI AUTO"}</span>
+                    <span style="font-family:var(--mono);font-size:11.5px;color:var(--muted)">${esc(s.date)} · ${s.combined_odds.toFixed(2)}x · Stake ${fmtMoney(s.stake)}</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span style="font-family:var(--mono);font-size:11.5px;color:var(--muted)">Hit Prob ${fmtPct(s.combined_prob, 1)}</span>
+                    ${delBtn}
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  ${(s.legs || []).map((lg) => {
+                    const lst = lg.status || "pending";
+                    const lChip = lst === "won" ? `<span class="res-badge res-won" style="padding:2px 7px;font-size:10px">✓ WON</span>`
+                      : lst === "lost" ? `<span class="res-badge res-lost" style="padding:2px 7px;font-size:10px">✕ LOST</span>`
+                      : `<span class="res-badge res-pend" style="padding:2px 7px;font-size:10px">⏳</span>`;
+                    const sc = lg.actual_score ? `<span style="color:var(--accent);font-family:var(--mono);margin:0 4px">${esc(lg.actual_score)}</span>` : '<span class="vs-sep">v</span>';
+                    return `
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(15,23,42,0.55);border:1px solid var(--border);border-radius:8px;padding:7px 10px">
+                        <div class="match-crest-row" style="font-size:12.5px">
+                          ${lChip}
+                          <span class="lg-badge">${esc(lg.league)}</span>
+                          ${matchTeamsHtml(lg.home, lg.away, lg.league, 16, lg.home_logo, lg.away_logo, sc)}
+                          <span style="color:var(--dim)">→</span>
+                          <strong style="color:#fff">${esc(lg.pick)}</strong>
+                        </div>
+                        <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">${fmtPct(lg.prob)} @ ${lg.odds.toFixed(2)}</span>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div style="color:var(--muted);text-align:center;padding:28px">No tracked slips yet. Click <strong>↻ Grade Finished Legs Now</strong> to lock today's AI slips or build one in <strong>Custom Slip Builder</strong>.</div>`;
+    }
+
+    window.deleteTrackedSlip = async (key) => {
+      const res = await fetch(`/api/specials/history/${encodeURIComponent(key)}`, { method: "DELETE" });
+      if (res.ok) {
+        state.specialsHistory = await res.json();
+        renderSpecialsHistory();
+        showToast("Deleted custom tracked slip from Supabase");
+      }
+    };
+    $("btn-sph-settle").addEventListener("click", () => loadSpecialsHistory(true));
+
+    // --- WhatsApp Channel, Telegram & Discord Alerts ---
+    state.alertFmt = "whatsapp";
+
+    function renderAlertPreview() {
+      const al = state.alerts;
+      if (!al) return;
+      const txt = state.alertFmt === "whatsapp" ? (al.whatsapp_preview || al.preview) : (al.preview || "");
+      $("al-preview").textContent = txt || "No fixtures available for today's digest.";
+    }
+
+    function applyAlertsData(al) {
+      state.alerts = al;
+      const wa = al.whatsapp || {};
+      $("wa-name-in").value = wa.channel_name || "Edge Football AI Channel";
+      $("wa-url-in").value = wa.channel_url || "";
+      const openLink = $("wa-open-link");
+      if (wa.channel_url) {
+        openLink.href = wa.channel_url;
+        openLink.textContent = `Open ${wa.channel_name || "Channel"} ↗`;
+        openLink.style.display = "inline-flex";
+        $("wa-saved-note").textContent = "✓ Saved in Supabase";
+      } else {
+        openLink.style.display = "none";
+        $("wa-saved-note").textContent = "Paste your https://whatsapp.com/channel/... link above to enable 1-tap open.";
+      }
+
+      $("al-status-badges").innerHTML = `
+        <span class="res-badge ${wa.configured ? "res-won" : "res-pend"}">WhatsApp Channel: ${wa.configured ? "✓ Linked" : "Not Set"}</span>
+        <span class="res-badge ${al.telegram_configured ? "res-won" : "res-pend"}">Telegram: ${al.telegram_configured ? "✓ Ready" : "Not Set in .env"}</span>
+        <span class="res-badge ${al.discord_configured ? "res-won" : "res-pend"}">Discord: ${al.discord_configured ? "✓ Ready" : "Not Set in .env"}</span>
+        <span class="res-badge res-pend">Auto-Send: ${String(al.daily_hour_utc).padStart(2, "0")}:00 UTC · Last: ${al.last_auto_date || "Never"}</span>
+      `;
+      renderAlertPreview();
+      $("al-history").innerHTML = (al.history || []).length
+        ? al.history.map((h) => `
+            <div class="imp-item" style="font-size:12px">
+              <div style="display:flex;justify-content:space-between">
+                <strong style="color:${h.ok ? "#34d399" : "#fb7185"}">${h.ok ? "✓ SENT" : "✕ FAILED"} (${esc(h.channel)})</strong>
+                <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">${esc(h.sent_at)}</span>
+              </div>
+              <div style="color:var(--muted);margin-top:2px">${esc(h.summary)}</div>
+            </div>`).join("")
+        : `<div style="color:var(--muted);font-size:12px">No Telegram/Discord alerts sent yet. Use <strong>1-Tap Copy Picks &amp; Open Channel</strong> above to post straight to WhatsApp anytime.</div>`;
+    }
+
+    async function loadAlertsStatus() {
+      const res = await fetch(`/api/alerts/status?window=${encodeURIComponent(state.spWindow || "today")}`);
+      if (!res.ok) return;
+      applyAlertsData(await res.json());
+    }
+
+    document.querySelectorAll("#al-fmt-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#al-fmt-pills .mpill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.alertFmt = btn.dataset.fmt;
+        renderAlertPreview();
+      });
+    });
+
+    $("btn-wa-save").addEventListener("click", async () => {
+      const channel_url = ($("wa-url-in").value || "").trim();
+      const channel_name = ($("wa-name-in").value || "").trim();
+      const res = await fetch("/api/alerts/whatsapp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel_url, channel_name }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showToast(err.detail || "Invalid WhatsApp Channel URL");
+        return;
+      }
+      applyAlertsData(await res.json());
+      showToast(channel_url ? "WhatsApp Channel link saved to Supabase!" : "WhatsApp Channel link cleared");
+    });
+
+    async function copyWhatsAppDigest() {
+      const txt = state.alerts?.whatsapp_preview || $("al-preview").textContent || "";
+      try {
+        await navigator.clipboard.writeText(txt);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    $("btn-wa-copy-open").addEventListener("click", async () => {
+      const ok = await copyWhatsAppDigest();
+      const url = ($("wa-url-in").value || state.alerts?.whatsapp?.channel_url || "").trim();
+      if (url) {
+        window.open(url, "_blank", "noopener");
+        showToast(ok ? "Copied WhatsApp picks! Paste & send in your Channel tab." : "Opened Channel — copy the preview text to post.");
+      } else {
+        showToast(ok ? "Copied WhatsApp picks! Save your Channel URL above to auto-open it." : "Paste your WhatsApp Channel link above first.");
+      }
+    });
+
+    $("btn-wa-share").addEventListener("click", () => {
+      const txt = state.alerts?.whatsapp_preview || $("al-preview").textContent || "";
+      if (!txt) return;
+      window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
+    });
+
+    $("btn-wa-copy-only").addEventListener("click", async () => {
+      const ok = await copyWhatsAppDigest();
+      showToast(ok ? "Copied WhatsApp-formatted (*bold*) picks to clipboard!" : "Select and copy the preview box text");
+    });
+
+    $("btn-al-send-all").addEventListener("click", async () => {
+      const bankroll = Number($("sp-bankroll").value) || 1000;
+      const res = await fetch("/api/alerts/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: "all", window: state.spWindow, bankroll }),
+      });
+      if (res.ok) {
+        const out = await res.json();
+        showToast(out.message);
+        loadAlertsStatus();
+      }
+    });
+    $("btn-al-copy").addEventListener("click", async () => {
+      const txt = state.alerts?.preview || $("al-preview").textContent || "";
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast("Copied plain digest to clipboard!");
+      } catch {
+        showToast("Select and copy the preview box text");
+      }
+    });
+    $("btn-al-refresh").addEventListener("click", loadAlertsStatus);
+
+    // ===================== RESULTS & POST-MORTEM LEARNING =====================
+    async function loadTracker(settleNow = false) {
+      $("res-sync-status").textContent = settleNow ? "Checking ESPN & football-data.co.uk for finished games..." : "Loading locked predictions & post-match diagnostics...";
+      const url = settleNow ? "/api/tracker/settle" : "/api/tracker";
+      const res = await fetch(url, { method: settleNow ? "POST" : "GET" });
+      if (!res.ok) return;
+      const data = await res.json();
+      state.tracker = data;
+      // Default to live_settled automatically once live games start finishing!
+      if (!settleNow && data.live_settled.length >= 5 && state.resMode === "audit") {
+        state.resMode = "live_settled";
+      }
+      renderResults();
+      if (settleNow) {
+        showToast(data.newly_settled ? `Settled ${data.newly_settled} newly finished game(s)!` : "Checked finished games — ledger up to date");
+      }
+    }
+
+    function renderResults() {
+      const tr = state.tracker;
+      if (!tr) return;
+
+      // Update mode pill counts & active state
+      document.querySelectorAll("#res-mode-pills .mpill").forEach((b) => {
+        const m = b.dataset.mode;
+        b.classList.toggle("active", m === state.resMode);
+        if (m === "audit") b.textContent = `Recent Completed Audit (${tr.audit_items.length})`;
+        if (m === "live_settled") b.textContent = `Live Settled (${tr.live_settled.length})`;
+        if (m === "live_pending") b.textContent = `Live Locked Pending (${tr.live_pending.length})`;
+      });
+
+      $("res-sync-status").textContent =
+        `Synced ${tr.updated_at} · ${tr.live_pending.length} live upcoming games locked pre-kickoff · ${tr.live_settled.length} live settled · ${tr.audit_items.length} recent zero-lookahead audited`;
+
+      const isPendingMode = state.resMode === "live_pending";
+      const sum = state.resMode === "live_settled" ? tr.live_summary : tr.audit_summary;
+      const rawItems =
+        state.resMode === "live_settled" ? tr.live_settled :
+        state.resMode === "live_pending" ? tr.live_pending :
+        tr.audit_items;
+
+      // KPI Strip
+      if (isPendingMode) {
+        $("res-kpis").innerHTML = `
+          <div class="kpi"><div class="label">Locked Upcoming</div><div class="val">${tr.live_pending.length}</div><div class="note">Frozen automatically at kick-off (zero hindsight)</div></div>
+          <div class="kpi"><div class="label">Live Settled So Far</div><div class="val pos">${tr.live_settled.length}</div><div class="note">Auto-graded via ESPN &amp; football-data.co.uk</div></div>
+          <div class="kpi"><div class="label">Audit Win Rate</div><div class="val" style="color:var(--blue)">${fmtPct(tr.audit_summary.win_rate, 1)}</div><div class="note">${tr.audit_summary.won} ✓ Won / ${tr.audit_summary.lost} ✕ Lost (last ${tr.audit_summary.n})</div></div>
+          <div class="kpi"><div class="label">Auto-Settle Cycle</div><div class="val">30m</div><div class="note">Or click "Check Finished Games Now" anytime</div></div>
+        `;
+      } else {
+        const b5 = (sum.tiers || []).find((t) => t.tier === "Best 5");
+        const b10 = (sum.tiers || []).find((t) => t.tier === "Best 10");
+        $("res-kpis").innerHTML = `
+          <div class="kpi"><div class="label">Overall Win Rate</div><div class="val pos">${sum.n ? fmtPct(sum.win_rate, 1) : "—"}</div><div class="note">${sum.won} ✓ Won · ${sum.lost} ✕ Lost (Avg pred ${fmtPct(sum.avg_pred, 1)})</div></div>
+          <div class="kpi"><div class="label">Best 5 / Best 10 Hit Rate</div><div class="val" style="color:var(--blue)">${b5 ? fmtPct(b5.win_rate, 0) : "—"} / ${b10 ? fmtPct(b10.win_rate, 0) : "—"}</div><div class="note">${b5 ? `${b5.won}/${b5.n} Top 5` : "—"} · ${b10 ? `${b10.won}/${b10.n} Top 10` : "—"}</div></div>
+          <div class="kpi"><div class="label">Totals (O/U 2.5) Accuracy</div><div class="val">${sum.goals_n ? fmtPct(sum.goals_win_rate, 1) : "—"}</div><div class="note">${sum.goals_won} / ${sum.goals_n} secondary totals correct</div></div>
+          <div class="kpi"><div class="label">Loss Diagnosis Split</div><div class="val neg">${sum.lost} Lost</div><div class="note">${sum.variance_losses} Variance/Unlucky · ${sum.actionable_losses} Actionable</div></div>
+        `;
+      }
+
+      // Learning grid (Tiers + Loss Causes + System Improvement Plan)
+      $("res-learning-grid").style.display = isPendingMode ? "none" : "";
+      if (!isPendingMode) {
+        const tiersHtml = (sum.tiers || []).length
+          ? `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">` +
+            sum.tiers.map((t) => `
+              <div class="pm-tile" style="text-align:center">
+                <div class="k">${esc(t.tier)}</div>
+                <div class="v" style="color:${t.win_rate >= 0.65 ? 'var(--accent)' : 'var(--text)'}">${fmtPct(t.win_rate, 0)}</div>
+                <div style="font-size:10.5px;color:var(--dim);font-family:var(--mono)">${t.won}W-${t.lost}L</div>
+              </div>`).join("") + `</div>`
+          : `<div style="color:var(--muted);font-size:12px">No settled games yet in this view.</div>`;
+        $("res-tiers-wrap").innerHTML = tiersHtml;
+
+        const causesHtml = (sum.loss_breakdown || []).length
+          ? sum.loss_breakdown.map((c) => `
+              <div class="cause-row">
+                <span style="color:var(--text);font-weight:600">${esc(c.cause)}</span>
+                <div class="cause-bar-bg"><div class="cause-bar-fill" style="width:${Math.max(8, c.pct * 100)}%"></div></div>
+                <span style="font-family:var(--mono);color:var(--muted);text-align:right">${c.count} (${Math.round(c.pct * 100)}%)</span>
+              </div>`).join("")
+          : `<div style="color:var(--muted);font-size:12px">Zero losses recorded yet.</div>`;
+        $("res-causes-wrap").innerHTML = causesHtml;
+
+        const impHtml = (sum.improvements || []).length
+          ? sum.improvements.map((im) => `
+              <div class="imp-item">
+                <div class="imp-head">
+                  <span class="imp-pill imp-${esc(im.priority)}">${esc(im.priority)}</span>
+                  <span>${esc(im.title)}</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);line-height:1.45">${esc(im.detail)}</div>
+              </div>`).join("")
+          : `<div style="color:var(--muted);font-size:12px">Need at least 1 settled match to generate improvement insights.</div>`;
+        $("res-improve-wrap").innerHTML = impHtml;
+      }
+
+      // Filter list by status + shortlist cutoff
+      let filtered = rawItems.slice();
+      if (state.resTop > 0) {
+        filtered = filtered
+          .slice()
+          .sort((a, b) => (b.rank_score - a.rank_score) || (b.primary_prob - a.primary_prob))
+          .slice(0, state.resTop);
+      }
+      if (!isPendingMode && state.resStatus !== "ALL") {
+        filtered = filtered.filter((r) => r.status === state.resStatus);
+      }
+
+      $("res-list-title").textContent = isPendingMode
+        ? `Live Locked Upcoming Predictions (${filtered.length})`
+        : `Graded Predictions — ✓ WON & ✕ LOST Post-Mortem Log (${filtered.length})`;
+
+      const listEl = $("res-list");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="text-align:center;color:var(--muted);padding:32px">${
+          state.resMode === "live_settled"
+            ? "No live locked matches have finished yet! Your 204 upcoming games are locked in <strong>Live Locked Pending</strong> and will automatically turn into <strong>✓ WON</strong> / <strong>✕ LOST</strong> as soon as full-time whistles blow. Switch to <strong>Recent Completed Audit</strong> to inspect the latest 80 finished games."
+            : "No predictions match this filter."
+        }</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((r) => {
+        const st = r.status;
+        const badge = st === "won"
+          ? `<span class="res-badge res-won">✓ WON</span>`
+          : st === "lost"
+            ? `<span class="res-badge res-lost">✕ LOST</span>`
+            : `<span class="res-badge res-pend">⏳ PENDING</span>`;
+
+        const gBadge = r.goals_status === "won"
+          ? `<span style="color:#34d399;font-family:var(--mono);font-size:11px;font-weight:700">✓ ${esc(r.goals_pick)}</span>`
+          : r.goals_status === "lost"
+            ? `<span style="color:#fb7185;font-family:var(--mono);font-size:11px;font-weight:700">✕ ${esc(r.goals_pick)}</span>`
+            : `<span style="color:var(--dim);font-family:var(--mono);font-size:11px">${esc(r.goals_pick)}</span>`;
+
+        const ms = r.match_stats || {};
+        const statBits = [];
+        if (ms.hs != null && ms.as != null) statBits.push(`Shots ${Math.round(ms.hs)}-${Math.round(ms.as)}`);
+        if (ms.hst != null && ms.ast != null) statBits.push(`SOT ${Math.round(ms.hst)}-${Math.round(ms.ast)}`);
+        if (ms.xgh != null && ms.xga != null) statBits.push(`xG ${ms.xgh.toFixed(2)}-${ms.xga.toFixed(2)}`);
+        if ((ms.hr || 0) > 0 || (ms.ar || 0) > 0) statBits.push(`Red Cards ${ms.hr || 0}-${ms.ar || 0}`);
+        const fh = r.form_h, fa = r.form_a, h2h = r.h2h;
+        if (fh?.n && fa?.n) statBits.push(`Pre-Form ${fh.ppg.toFixed(1)}v${fa.ppg.toFixed(1)} PPG`);
+        if (h2h?.n) statBits.push(`H2H ${h2h.home_wins}W-${h2h.draws}D-${h2h.away_wins}L`);
+
+        const pm = r.post_mortem;
+        const pmHtml = st === "lost" && pm ? `
+          <div class="pm-box">
+            <div style="margin-bottom:5px">
+              <strong style="color:#fb7185;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;margin-right:8px">Why It Lost:</strong>
+              ${(pm.tags || []).map((t) => `<span class="loss-tag ${pm.category === 'Variance / Unlucky' ? 'var' : ''}">${esc(t)}</span>`).join("")}
+            </div>
+            <div style="color:var(--text)">${esc(pm.summary)}</div>
+            <div style="color:#fcd34d;margin-top:5px;font-size:11.5px"><strong>Improvement Takeaway:</strong> ${esc(pm.improvement_tip)}</div>
+          </div>` : "";
+
+        return `
+          <div class="res-item is-${st === 'won' ? 'won' : st === 'lost' ? 'lost' : 'pend'}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                ${badge}
+                <span class="rank-pill ${r.rank <= 5 ? 'top-tier' : ''}">#${r.rank || '—'} · ${r.rank_score}</span>
+                <span class="lg-badge">${esc(r.league)}</span>
+                <span style="font-family:var(--mono);font-size:11.5px;color:var(--muted)">${esc(r.date)}</span>
+                <strong class="match-crest-row" style="font-size:14px">${matchTeamsHtml(r.home, r.away, r.league, 20, "", "", r.actual_score ? `<span style="color:var(--accent);font-family:var(--mono);margin:0 4px">${esc(r.actual_score)}</span>` : '<span class="vs-sep">v</span>')}</strong>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <span style="font-family:var(--mono);font-size:12px">Pick: <strong>${esc(r.primary_pick)}</strong> (${fmtPct(r.primary_prob)})</span>
+                ${gBadge}
+              </div>
+            </div>
+            ${statBits.length ? `<div style="margin-top:6px;font-size:11.5px;color:var(--muted);font-family:var(--mono)">${esc(statBits.join(" · "))}</div>` : ""}
+            ${pmHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.querySelectorAll("#res-mode-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.resMode = btn.dataset.mode;
+        renderResults();
+      });
+    });
+    document.querySelectorAll("#res-status-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#res-status-pills .mpill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.resStatus = btn.dataset.st;
+        renderResults();
+      });
+    });
+    document.querySelectorAll("#res-top-pills .mpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#res-top-pills .mpill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.resTop = Number(btn.dataset.top);
+        renderResults();
+      });
+    });
+    $("btn-settle-now").addEventListener("click", async () => {
+      $("btn-settle-now").disabled = true;
+      $("btn-settle-now").textContent = "Checking...";
+      await loadTracker(true);
+      $("btn-settle-now").disabled = false;
+      $("btn-settle-now").textContent = "↻ Check Finished Games Now";
+    });
+
+    $("btn-refresh").addEventListener("click", async () => {
+      $("btn-refresh").textContent = "Refreshing...";
+      $("btn-refresh").disabled = true;
+      await fetch("/api/refresh", { method: "POST" });
+      state.backtest = null;
+      await loadOverview();
+      $("btn-refresh").textContent = "Refresh Data";
+      $("btn-refresh").disabled = false;
+      showToast("Refreshed fixtures & xG models");
+    });
+
+    loadOverview();
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+pandas>=2.2.0
+numpy>=1.26.0
+scipy>=1.13.0
+requests>=2.32.0
+psycopg[binary]>=3.2.0
+python-dotenv>=1.0.0

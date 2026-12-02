@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: edge-football-predictor
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: edge-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: EDGE_DATA
+        value: /data
+      - key: AUTO_REFRESH_MIN
+        value: "30"
+      - key: APP_USER
+        value: admin
+      - key: APP_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_JWKS_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: DISCORD_WEBHOOK_URL
+        sync: false
+      - key: ALERT_DAILY_HOUR_UTC
+        value: "8"
