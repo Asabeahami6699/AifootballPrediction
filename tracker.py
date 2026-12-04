@@ -108,6 +108,7 @@ def record_predictions(pred_pack):
 
 # ----------------------------------------------------------- grading logic --
 def _grade_primary(code, hg, ag):
+    tot = hg + ag
     if code == "H":
         return hg > ag
     if code == "A":
@@ -118,6 +119,16 @@ def _grade_primary(code, hg, ag):
         return hg >= ag
     if code == "X2":
         return ag >= hg
+    if code == "O1.5":
+        return tot >= 2
+    if code == "O2.5":
+        return tot >= 3
+    if code == "U2.5":
+        return tot <= 2
+    if code == "U3.5":
+        return tot <= 3
+    if code == "BTTS":
+        return hg >= 1 and ag >= 1
     return False
 
 
@@ -145,6 +156,31 @@ def diagnose_loss(rec, stats):
     away = rec["away"]
     code = rec["primary_code"]
     prob = float(rec["primary_prob"])
+    is_goals_pick = code in ("O1.5", "O2.5", "U2.5", "U3.5", "BTTS")
+    if is_goals_pick:
+        tot = hg + ag
+        xgh, xga = stats.get("xgh"), stats.get("xga")
+        tot_xg = (xgh + xga) if (xgh is not None and xga is not None) else None
+        if code in ("O1.5", "O2.5", "BTTS") and tot_xg is not None and tot_xg >= (1.9 if code == "O1.5" else 2.5):
+            return {
+                "primary_cause": "Finishing Variance",
+                "tags": ["Finishing Variance"],
+                "reasons": [f"Combined xG was {tot_xg:.2f} despite only {tot} actual goal(s) ({hg}-{ag}) — wasteful finishing / goalkeeper heroics."],
+                "tips": ["Underlying chance creation matched the goals call — variance loss, keep process steady."],
+            }
+        if code in ("U2.5", "U3.5") and tot_xg is not None and tot_xg <= (2.3 if code == "U2.5" else 3.0):
+            return {
+                "primary_cause": "Clinical Outlier",
+                "tags": ["Finishing Variance"],
+                "reasons": [f"Match produced {tot} goals ({hg}-{ag}) from only {tot_xg:.2f} total xG — low-probability clinical finishing."],
+                "tips": ["Low-xG match exploded via clinical finishing — variance event."],
+            }
+        return {
+            "primary_cause": "Tempo Mismatch",
+            "tags": ["Tempo Mismatch"],
+            "reasons": [f"Final score {hg}-{ag} ({tot} goals) went against safeguarded {rec.get('primary_pick', code)} ({prob*100:.0f}%)."],
+            "tips": ["Check recent scoring tempo & weather/motivation when backing totals safeguards."],
+        }
     picked_home = code in ("H", "1X")
     picked_team = home if picked_home else away
     opp_team = away if picked_home else home

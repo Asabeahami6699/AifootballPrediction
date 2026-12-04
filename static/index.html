@@ -2930,14 +2930,16 @@
               <div class="match-meta">${esc(p.league_name)}${p.stadium ? ` · ${esc(p.stadium)}` : ""} · xG-Elo ${p.elo[0]} vs ${p.elo[1]}</div>
             </div>
 
-            <div class="pred-call-box">
+            <div class="pred-call-box" style="${p.pick_market === 'DOUBLE_CHANCE' ? 'border-color:rgba(56,189,248,0.35);background:linear-gradient(135deg,rgba(56,189,248,0.13),rgba(14,165,233,0.06))' : (p.pick_market === 'GOALS' ? 'border-color:rgba(245,158,11,0.35);background:linear-gradient(135deg,rgba(245,158,11,0.13),rgba(234,179,8,0.05))' : '')}">
               <div>
-                <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--accent);font-weight:700">System Prediction</div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px">
+                  <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:${p.pick_market === 'DOUBLE_CHANCE' ? 'var(--blue)' : (p.pick_market === 'GOALS' ? 'var(--amber)' : 'var(--accent)')};font-weight:700">${p.safeguarded ? (p.pick_market === 'DOUBLE_CHANCE' ? '🛡 Safeguarded · Double Chance' : '🛡 Safeguarded · Goals Market') : '★ System Prediction · Straight Win'}</span>
+                </div>
                 <div class="pred-call-main">${esc(p.primary_pick)}</div>
-                <div class="pred-call-sub">Totals: ${esc(p.goals_pick)} (${fmtPct(p.goals_prob)}) · Fair AH ${esc(p.home)} ${fmtLine(p.fair_ah)}</div>
+                <div class="pred-call-sub">${p.safeguard_reason ? esc(p.safeguard_reason) : `Totals: ${esc(p.goals_pick)} (${fmtPct(p.goals_prob)}) · Fair AH ${esc(p.home)} ${fmtLine(p.fair_ah)}`}</div>
               </div>
               <div>
-                <div class="pred-call-prob">${fmtPct(p.primary_prob)}</div>
+                <div class="pred-call-prob" style="${p.pick_market === 'DOUBLE_CHANCE' ? 'color:var(--blue)' : (p.pick_market === 'GOALS' ? 'color:var(--amber)' : '')}">${fmtPct(p.primary_prob)}</div>
                 <div style="font-size:10px;color:var(--dim);text-align:right;font-family:var(--mono)">probability</div>
               </div>
             </div>

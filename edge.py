@@ -1955,26 +1955,99 @@ def compute_daily_predictions(hist, live_state=None, days_ahead=7, use_cache=Tru
             p_1x2_final = p_1x2_adj
             p_ou_final = p_ou_adj
 
-        # Determine headline prediction & confidence
+        # Determine headline prediction with automatic anti-loss safeguarding
+        # (Straight Win ONLY for dominant, trap-free favorites; otherwise safeguard via 1X/X2 or Goals)
         pH, pD, pA = float(p_1x2_final[0]), float(p_1x2_final[1]), float(p_1x2_final[2])
         p_ov, p_un = float(p_ou_final[0]), float(p_ou_final[1])
+        p_o15_c = float(np.clip(p_o15, 0.01, 0.99))
+        p_u35_c = float(np.clip(p_u35, 0.01, 0.99))
 
-        if pH >= pA and (pH >= 0.48 or (pH - max(pD, pA)) >= 0.12):
-            primary_pick = f"{home} Win"
-            primary_code = "H"
-            primary_prob = pH
-        elif pA > pH and (pA >= 0.48 or (pA - max(pD, pH)) >= 0.12):
-            primary_pick = f"{away} Win"
-            primary_code = "A"
-            primary_prob = pA
-        elif pH >= pA:
-            primary_pick = f"{home} or Draw (1X)"
-            primary_code = "1X"
-            primary_prob = pH + pD
+        fav_is_home = pH >= pA
+        fav_name = home if fav_is_home else away
+        fav_p = pH if fav_is_home else pA
+        dog_p = pA if fav_is_home else pH
+        dc_code = "1X" if fav_is_home else "X2"
+        dc_prob = fav_p + pD
+
+        # Detect severe anti-loss traps before allowing an unprotected Straight Win
+        fav_form = form_h if fav_is_home else form_a
+        dog_form = form_a if fav_is_home else form_h
+        trap_reasons = []
+        if pD >= (0.24 if fav_is_home else 0.23):
+            trap_reasons.append(f"draw risk {pD*100:.0f}%")
+        if fav_form.get("n", 0) >= 3 and fav_form.get("ppg", 1.5) < 1.0:
+            trap_reasons.append(f"{fav_name} cold form ({fav_form['ppg']:.2f} PPG)")
+        if dog_form.get("n", 0) >= 3 and dog_form.get("ppg", 1.2) >= 2.2:
+            trap_reasons.append(f"opponent hot form ({dog_form['ppg']:.2f} PPG)")
+        if h2h.get("n", 0) >= 3:
+            fav_h2h_w = h2h["home_wins"] if fav_is_home else h2h["away_wins"]
+            if (fav_h2h_w / h2h["n"]) <= 0.25 and fav_p < 0.72:
+                trap_reasons.append(f"H2H bogey ({fav_h2h_w}W in {h2h['n']})")
+
+        # Strict Straight-Win gate: >=62% Home or >=65% Away, low draw risk, zero severe traps
+        sw_floor = 0.62 if fav_is_home else 0.65
+        can_straight_win = (fav_p >= sw_floor) and (len(trap_reasons) == 0)
+
+        safeguarded = False
+        safeguard_reason = ""
+        pick_market = "STRAIGHT"
+
+        if can_straight_win:
+            primary_pick = f"{fav_name} Win"
+            primary_code = "H" if fav_is_home else "A"
+            primary_prob = fav_p
         else:
-            primary_pick = f"{away} or Draw (X2)"
-            primary_code = "X2"
-            primary_prob = pA + pD
+            safeguarded = True
+            why_blocked = (
+                f"{', '.join(trap_reasons)}" if trap_reasons
+                else f"{'away' if not fav_is_home else 'home'} win {fav_p*100:.0f}% < {sw_floor*100:.0f}% straight gate"
+            )
+            side_gap = fav_p - dog_p
+
+            # Evaluate safeguarded alternatives: Double Chance (1X/X2) vs Goals (Over 1.5 / Over 2.5 / Under 3.5)
+            # 1) High-tempo coin-flip or risky match -> prefer Over 2.5 / Over 1.5 Goals
+            if (side_gap < 0.16 or dc_prob < 0.74) and p_ov >= 0.67 and p_o15_c >= 0.86:
+                primary_pick = "Over 2.5 Goals"
+                primary_code = "O2.5"
+                primary_prob = p_ov
+                pick_market = "GOALS"
+                safeguard_reason = f"Avoided risky 1X2 ({why_blocked}) → pivoted to Over 2.5 Goals ({p_ov*100:.0f}%)"
+            elif (side_gap < 0.16 or dc_prob < 0.76) and p_o15_c >= 0.82:
+                primary_pick = "Over 1.5 Goals"
+                primary_code = "O1.5"
+                primary_prob = p_o15_c
+                pick_market = "GOALS"
+                safeguard_reason = f"Avoided risky 1X2 ({why_blocked}) → safeguarded with Over 1.5 Goals ({p_o15_c*100:.0f}%)"
+            elif (side_gap < 0.18 or dc_prob < 0.75) and p_u35_c >= 0.82:
+                primary_pick = "Under 3.5 Goals"
+                primary_code = "U3.5"
+                primary_prob = p_u35_c
+                pick_market = "GOALS"
+                safeguard_reason = f"Tight low-scoring matchup ({why_blocked}) → safeguarded with Under 3.5 Goals ({p_u35_c*100:.0f}%)"
+            elif dc_prob >= 0.72 and side_gap >= 0.08:
+                primary_pick = f"{fav_name} or Draw ({dc_code})"
+                primary_code = dc_code
+                primary_prob = dc_prob
+                pick_market = "DOUBLE_CHANCE"
+                safeguard_reason = f"Protected {fav_name} Win ({fav_p*100:.0f}%) with {dc_code} ({dc_prob*100:.0f}%) · {why_blocked}"
+            elif p_o15_c >= 0.78 and p_o15_c >= dc_prob + 0.05:
+                primary_pick = "Over 1.5 Goals"
+                primary_code = "O1.5"
+                primary_prob = p_o15_c
+                pick_market = "GOALS"
+                safeguard_reason = f"Even 1X2 ({why_blocked}) → safer Over 1.5 Goals ({p_o15_c*100:.0f}%)"
+            elif p_u35_c >= 0.78 and p_u35_c >= dc_prob + 0.05:
+                primary_pick = "Under 3.5 Goals"
+                primary_code = "U3.5"
+                primary_prob = p_u35_c
+                pick_market = "GOALS"
+                safeguard_reason = f"Even low-xG match ({why_blocked}) → safer Under 3.5 Goals ({p_u35_c*100:.0f}%)"
+            else:
+                primary_pick = f"{fav_name} or Draw ({dc_code})"
+                primary_code = dc_code
+                primary_prob = dc_prob
+                pick_market = "DOUBLE_CHANCE"
+                safeguard_reason = f"Protected {fav_name} Win ({fav_p*100:.0f}%) with {dc_code} ({dc_prob*100:.0f}%) · {why_blocked}"
 
         # Secondary goals/totals call
         if p_ov >= 0.56:
@@ -2010,11 +2083,23 @@ def compute_daily_predictions(hist, live_state=None, days_ahead=7, use_cache=Tru
                     "prob": round(cands[0]["prob"], 4),
                 }
 
-        # Confidence tier
+        # Confidence tier (calibrated fairly across Straight Win, Double Chance & Goals safeguards)
         is_dc = primary_code in ("1X", "X2")
-        if (not is_dc and primary_prob >= 0.60) or (is_dc and primary_prob >= 0.78):
+        is_safe_goals = primary_code in ("O1.5", "U3.5")
+        is_o25_primary = primary_code in ("O2.5", "BTTS")
+        if (
+            (pick_market == "STRAIGHT" and primary_prob >= 0.66)
+            or (is_dc and primary_prob >= 0.78)
+            or (is_safe_goals and primary_prob >= 0.84)
+            or (is_o25_primary and primary_prob >= 0.68)
+        ):
             confidence = "HIGH"
-        elif (not is_dc and primary_prob >= 0.48) or (is_dc and primary_prob >= 0.70):
+        elif (
+            (pick_market == "STRAIGHT" and primary_prob >= 0.58)
+            or (is_dc and primary_prob >= 0.71)
+            or (is_safe_goals and primary_prob >= 0.78)
+            or (is_o25_primary and primary_prob >= 0.60)
+        ):
             confidence = "MEDIUM"
         else:
             confidence = "TOSS-UP"
@@ -2168,12 +2253,15 @@ def compute_daily_predictions(hist, live_state=None, days_ahead=7, use_cache=Tru
             })
 
         # Composite Conviction / Shortlist Rank Score (0–99) for Top 2 / 5 / 10 / 15 / 20 ranking
-        # Prioritizes high calibrated hit probability, model-market agreement, and squad clarity
+        # Balanced across Straight Wins, Double Chance (1X/X2) and Goals Safeguards (O1.5/O2.5/U3.5)
         if is_dc:
-            # Double-chance 75% ≈ straight win 60% in sharpness
-            base_score = 45.0 + (primary_prob - 0.65) * 145.0
+            base_score = 54.0 + (primary_prob - 0.70) * 165.0
+        elif is_safe_goals:
+            base_score = 54.0 + (primary_prob - 0.78) * 175.0
+        elif is_o25_primary:
+            base_score = 56.0 + (primary_prob - 0.64) * 165.0
         else:
-            base_score = 52.0 + (primary_prob - 0.45) * 125.0
+            base_score = 56.0 + (primary_prob - 0.60) * 145.0
         if has_odds:
             # Reward when model & market agree on the same favourite
             mod_fav = int(np.argmax(p_1x2_adj))
@@ -2205,6 +2293,9 @@ def compute_daily_predictions(hist, live_state=None, days_ahead=7, use_cache=Tru
             "primary_pick": primary_pick,
             "primary_code": primary_code,
             "primary_prob": round(primary_prob, 4),
+            "pick_market": pick_market,
+            "safeguarded": safeguarded,
+            "safeguard_reason": safeguard_reason,
             "goals_pick": goals_pick,
             "goals_prob": round(goals_prob, 4),
             "confidence": confidence,
